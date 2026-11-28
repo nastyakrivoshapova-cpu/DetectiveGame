@@ -1,4 +1,5 @@
-﻿#include <SFML/Graphics.hpp>
+﻿
+#include <SFML/Graphics.hpp>
 #include <iostream>
 #include <string>
 #include <array>
@@ -10,27 +11,24 @@ enum class GameState
     Intro,
     Letter,
     LivingRoom,
+    Kitchen,
     Inspect,
     Journal
-};
-
-enum class Clue
-{
-    Cup,
-    Photo,
-    HiddenLetter
 };
 
 int main()
 {
     sf::RenderWindow window(
         sf::VideoMode({ 800u, 600u }),
-        "The Blackwood Mystery"
+        "The Mystery of the Last Letter"
     );
 
     window.setFramerateLimit(60);
 
-    // Шрифт
+    // --------------------------------------------------
+    // ШРИФТ
+    // --------------------------------------------------
+
     sf::Font font;
 
     if (!font.openFromFile("C:/Windows/Fonts/arial.ttf"))
@@ -39,106 +37,110 @@ int main()
         return 1;
     }
 
-    // Текстуры
+    // --------------------------------------------------
+    // ТЕКСТУРЫ
+    // --------------------------------------------------
+
     sf::Texture menuTexture;
-    sf::Texture roomTexture;
-    sf::Texture cupTexture;
-    sf::Texture photoTexture;
-    sf::Texture letterTexture;
+    sf::Texture livingRoomTexture;
+    sf::Texture kitchenTexture;
+
+    std::array<sf::Texture, 6> clueTextures;
 
     if (!menuTexture.loadFromFile("assets/menu.png"))
-        std::cout << "Warning: menu.png not found\n";
+    {
+        std::cout << "Cannot load menu.png\n";
+        return 1;
+    }
 
-    if (!roomTexture.loadFromFile("assets/living_room.png"))
+    if (!livingRoomTexture.loadFromFile("assets/living_room.png"))
     {
         std::cout << "Cannot load living_room.png\n";
         return 1;
     }
 
-    if (!cupTexture.loadFromFile("assets/broken_cup.png"))
+    if (!kitchenTexture.loadFromFile("assets/kitchen.png"))
     {
-        std::cout << "Cannot load broken_cup.png\n";
+        std::cout << "Cannot load kitchen.png\n";
         return 1;
     }
 
-    if (!photoTexture.loadFromFile("assets/old_photo.png"))
+    const std::array<std::string, 6> clueFiles =
     {
-        std::cout << "Cannot load old_photo.png\n";
-        return 1;
-    }
+        "assets/broken_cup.png",
+        "assets/old_photo.png",
+        "assets/hidden_letter.png",
+        "assets/green_powder.png",
+        "assets/recipe_book.png",
+        "assets/kitchen_note.png"
+    };
 
-    if (!letterTexture.loadFromFile("assets/hidden_letter.png"))
+    for (int i = 0; i < 6; i++)
     {
-        std::cout << "Cannot load hidden_letter.png\n";
-        return 1;
-    }
-
-    // Спрайты
-    sf::Sprite roomSprite(roomTexture);
-    sf::Sprite cupSprite(cupTexture);
-    sf::Sprite photoSprite(photoTexture);
-    sf::Sprite letterSprite(letterTexture);
-
-    std::optional<sf::Sprite> menuSprite;
-
-    if (menuTexture.getSize().x > 0)
-        menuSprite.emplace(menuTexture);
-
-    // Масштабирование изображений
-    auto scaleSprite = [](sf::Sprite& sprite,
-        float x, float y, float width, float height)
+        if (!clueTextures[i].loadFromFile(clueFiles[i]))
         {
-            sf::Vector2u size = sprite.getTexture().getSize();
+            std::cout << "Cannot load: " << clueFiles[i] << "\n";
+            return 1;
+        }
+    }
 
-            sprite.setPosition({ x, y });
+    // --------------------------------------------------
+    // СОСТОЯНИЕ ИГРЫ
+    // --------------------------------------------------
 
-            sprite.setScale({
-                width / static_cast<float>(size.x),
-                height / static_cast<float>(size.y)
-                });
-        };
-
-    scaleSprite(roomSprite, 0.f, 0.f, 800.f, 600.f);
-    scaleSprite(cupSprite, 175.f, 125.f, 450.f, 300.f);
-    scaleSprite(photoSprite, 175.f, 125.f, 450.f, 300.f);
-    scaleSprite(letterSprite, 175.f, 125.f, 450.f, 300.f);
-
-    if (menuSprite)
-        scaleSprite(*menuSprite, 0.f, 0.f, 800.f, 600.f);
-
-    // Состояние игры
     GameState state = GameState::Menu;
-    Clue selectedClue = Clue::Cup;
 
     bool fullscreen = false;
 
-    bool foundCup = false;
-    bool foundPhoto = false;
-    bool foundLetter = false;
+    std::array<bool, 6> foundClues = {};
 
-    sf::Color backgroundColor(35, 25, 22);
-    sf::Color goldColor(190, 145, 85);
-    sf::Color textColor(235, 220, 190);
+    int selectedClue = 0;
 
-    // Названия улик
-    std::array<std::wstring, 3> clueNames =
+    // --------------------------------------------------
+    // НАЗВАНИЯ УЛИК
+    // --------------------------------------------------
+
+    const std::array<std::wstring, 6> clueNames =
     {
         L"\u0420\u0430\u0437\u0431\u0438\u0442\u0430\u044f \u0447\u0430\u0448\u043a\u0430",
         L"\u0421\u0442\u0430\u0440\u0430\u044f \u0444\u043e\u0442\u043e\u0433\u0440\u0430\u0444\u0438\u044f",
-        L"\u0421\u043f\u0440\u044f\u0442\u0430\u043d\u043d\u043e\u0435 \u043f\u0438\u0441\u044c\u043c\u043e"
+        L"\u0421\u043f\u0440\u044f\u0442\u0430\u043d\u043d\u043e\u0435 \u043f\u0438\u0441\u044c\u043c\u043e",
+        L"\u0411\u0430\u043d\u043e\u0447\u043a\u0430 \u0441 \u0437\u0435\u043b\u0451\u043d\u044b\u043c \u043f\u043e\u0440\u043e\u0448\u043a\u043e\u043c",
+        L"\u0421\u0442\u0430\u0440\u0430\u044f \u043a\u0443\u043b\u0438\u043d\u0430\u0440\u043d\u0430\u044f \u043a\u043d\u0438\u0433\u0430",
+        L"\u0417\u0430\u043f\u0438\u0441\u043a\u0430 \u044d\u043a\u043e\u043d\u043e\u043c\u043a\u0438"
     };
 
-    // Описания улик
-    std::array<std::wstring, 3> clueDescriptions =
+    // --------------------------------------------------
+    // ОПИСАНИЯ УЛИК
+    // --------------------------------------------------
+
+    const std::array<std::wstring, 6> clueDescriptions =
     {
         L"\u041d\u0430 \u043e\u0441\u043a\u043e\u043b\u043a\u0430\u0445 \u0447\u0430\u0448\u043a\u0438 \u0437\u0430\u043c\u0435\u0442\u043d\u044b \u0441\u043b\u0435\u0434\u044b \u0442\u0451\u043c\u043d\u043e-\u0437\u0435\u043b\u0451\u043d\u043e\u0433\u043e \u0432\u0435\u0449\u0435\u0441\u0442\u0432\u0430. \u0412\u043e\u0437\u043c\u043e\u0436\u043d\u043e, \u0432 \u0447\u0430\u0448\u043a\u0443 \u0447\u0442\u043e-\u0442\u043e \u043f\u043e\u0434\u043c\u0435\u0448\u0430\u043b\u0438.",
 
-        L"\u041d\u0430 \u0441\u0442\u0430\u0440\u043e\u0439 \u0444\u043e\u0442\u043e\u0433\u0440\u0430\u0444\u0438\u0438 \u0432\u0438\u0434\u043d\u0430 \u0441\u0435\u043c\u044c\u044f \u0411\u043b\u044d\u043a\u0432\u0443\u0434\u043e\u0432. \u041d\u043e \u0432 \u0433\u043b\u0443\u0431\u0438\u043d\u0435 \u0441\u043d\u0438\u043c\u043a\u0430 \u0435\u0441\u0442\u044c \u043b\u0438\u0448\u043d\u0438\u0439 \u0447\u0435\u043b\u043e\u0432\u0435\u043a. \u041a\u0442\u043e \u043e\u043d?",
+        L"\u041d\u0430 \u0444\u043e\u0442\u043e\u0433\u0440\u0430\u0444\u0438\u0438 \u0432\u0438\u0434\u043d\u0430 \u0441\u0435\u043c\u044c\u044f \u0411\u043b\u044d\u043a\u0432\u0443\u0434\u043e\u0432. \u041d\u043e \u0432 \u0433\u043b\u0443\u0431\u0438\u043d\u0435 \u0441\u043d\u0438\u043c\u043a\u0430 \u0435\u0441\u0442\u044c \u043d\u0435\u0437\u043d\u0430\u043a\u043e\u043c\u044b\u0439 \u0447\u0435\u043b\u043e\u0432\u0435\u043a.",
 
-        L"\u041f\u043e\u0434 \u0434\u0438\u0432\u0430\u043d\u043e\u043c \u043d\u0430\u0439\u0434\u0435\u043d\u043e \u043f\u0438\u0441\u044c\u043c\u043e \u0441 \u043f\u0435\u0447\u0430\u0442\u044c\u044e \u0411\u043b\u044d\u043a\u0432\u0443\u0434\u043e\u0432. \u0412\u043d\u0443\u0442\u0440\u0438 \u043d\u0430\u043f\u0438\u0441\u0430\u043d\u043e: \u00ab\u041d\u0435 \u0432\u0435\u0440\u044c\u0442\u0435 \u0442\u043e\u043c\u0443, \u043a\u0442\u043e \u0436\u0438\u0432\u0451\u0442 \u0432 \u044d\u0442\u043e\u043c \u0434\u043e\u043c\u0435\u00bb."
+        L"\u041f\u043e\u0434 \u0434\u0438\u0432\u0430\u043d\u043e\u043c \u043d\u0430\u0439\u0434\u0435\u043d\u043e \u043f\u0438\u0441\u044c\u043c\u043e. \u0412 \u043d\u0451\u043c \u043d\u0430\u043f\u0438\u0441\u0430\u043d\u043e: \u00ab\u0415\u0441\u043b\u0438 \u0441\u043e \u043c\u043d\u043e\u0439 \u0447\u0442\u043e-\u043d\u0438\u0431\u0443\u0434\u044c \u0441\u043b\u0443\u0447\u0438\u0442\u0441\u044f, \u0438\u0449\u0438\u0442\u0435 \u043f\u0440\u0430\u0432\u0434\u0443 \u0432 \u0442\u0430\u0439\u043d\u0438\u043a\u0435\u00bb.",
+
+        L"\u0412 \u0448\u043a\u0430\u0444\u0443 \u043d\u0430\u0439\u0434\u0435\u043d\u0430 \u0431\u0430\u043d\u043e\u0447\u043a\u0430 \u0441 \u0442\u0451\u043c\u043d\u043e-\u0437\u0435\u043b\u0451\u043d\u044b\u043c \u043f\u043e\u0440\u043e\u0448\u043a\u043e\u043c. \u0412\u043e\u0437\u043c\u043e\u0436\u043d\u043e, \u044d\u0442\u043e \u0442\u043e \u0436\u0435 \u0432\u0435\u0449\u0435\u0441\u0442\u0432\u043e, \u0441\u043b\u0435\u0434\u044b \u043a\u043e\u0442\u043e\u0440\u043e\u0433\u043e \u0431\u044b\u043b\u0438 \u043d\u0430 \u0447\u0430\u0448\u043a\u0435.",
+
+        L"\u041c\u0435\u0436\u0434\u0443 \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0430\u043c\u0438 \u043a\u043d\u0438\u0433\u0438 \u043d\u0430\u0439\u0434\u0435\u043d\u0430 \u0437\u0430\u043f\u0438\u0441\u043a\u0430. \u0412 \u043d\u0435\u0439 \u0443\u043a\u0430\u0437\u0430\u043d\u043e, \u0447\u0442\u043e \u0447\u0430\u0439 \u0434\u043b\u044f \u043c\u0438\u0441\u0442\u0435\u0440\u0430 \u0411\u043b\u044d\u043a\u0432\u0443\u0434\u0430 \u043d\u0443\u0436\u043d\u043e \u0433\u043e\u0442\u043e\u0432\u0438\u0442\u044c \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u043e.",
+
+        L"\u0412 \u044f\u0449\u0438\u043a\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u0430 \u0437\u0430\u043f\u0438\u0441\u043a\u0430: \u00ab\u0427\u0430\u0439 \u0434\u043b\u044f \u043c\u0438\u0441\u0442\u0435\u0440\u0430 \u0411\u043b\u044d\u043a\u0432\u0443\u0434\u0430 \u0433\u043e\u0442\u043e\u0432\u0438\u0442\u044c \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u043e. \u0414\u043e\u0431\u0430\u0432\u043b\u044f\u0442\u044c \u0442\u043e\u043b\u044c\u043a\u043e \u043f\u043e \u0440\u0430\u0441\u043f\u043e\u0440\u044f\u0436\u0435\u043d\u0438\u044e \u0422. \u0420.\u00bb"
     };
 
-    // Рисование текста
+    // --------------------------------------------------
+    // ЦВЕТА
+    // --------------------------------------------------
+
+    sf::Color backgroundColor(24, 19, 20);
+    sf::Color goldColor(190, 145, 85);
+    sf::Color textColor(235, 220, 190);
+
+    // --------------------------------------------------
+    // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+    // --------------------------------------------------
+
     auto drawText = [&](const std::wstring& string,
         unsigned int size, float x, float y)
         {
@@ -148,7 +150,6 @@ int main()
             window.draw(text);
         };
 
-    // Текст по центру
     auto drawCenteredText = [&](const std::wstring& string,
         unsigned int size, float x, float y)
         {
@@ -166,21 +167,19 @@ int main()
             window.draw(text);
         };
 
-    // Панель
     auto drawPanel = [&](float x, float y,
         float width, float height)
         {
             sf::RectangleShape panel({ width, height });
 
             panel.setPosition({ x, y });
-            panel.setFillColor(sf::Color(30, 23, 21, 240));
+            panel.setFillColor(sf::Color(30, 23, 21, 245));
             panel.setOutlineColor(goldColor);
             panel.setOutlineThickness(2.f);
 
             window.draw(panel);
         };
 
-    // Кнопка
     auto drawButton = [&](float x, float y,
         float width, float height,
         const std::wstring& label)
@@ -188,13 +187,13 @@ int main()
             sf::RectangleShape button({ width, height });
 
             button.setPosition({ x, y });
-            button.setFillColor(sf::Color(75, 43, 34));
+            button.setFillColor(sf::Color(65, 38, 35));
             button.setOutlineColor(goldColor);
             button.setOutlineThickness(2.f);
 
             window.draw(button);
 
-            sf::Text text(font, label, 19);
+            sf::Text text(font, label, 18);
             text.setFillColor(textColor);
 
             sf::FloatRect bounds = text.getLocalBounds();
@@ -212,7 +211,6 @@ int main()
             window.draw(text);
         };
 
-    // Проверка нажатия
     auto isInside = [](sf::Vector2f mouse,
         float x, float y, float width, float height)
         {
@@ -222,19 +220,61 @@ int main()
                 mouse.y <= y + height;
         };
 
-    // Количество найденных улик
+    auto drawBackground = [&](sf::Texture& texture)
+        {
+            sf::Sprite sprite(texture);
+
+            sf::Vector2u size = texture.getSize();
+
+            sprite.setScale({
+                800.f / static_cast<float>(size.x),
+                600.f / static_cast<float>(size.y)
+                });
+
+            window.draw(sprite);
+        };
+
+    auto drawClueImage = [&](int index)
+        {
+            sf::Sprite sprite(clueTextures[index]);
+
+            sf::Vector2u size = clueTextures[index].getSize();
+
+            float scaleX = 440.f / static_cast<float>(size.x);
+            float scaleY = 285.f / static_cast<float>(size.y);
+
+            float scale = std::min(scaleX, scaleY);
+
+            sprite.setScale({ scale, scale });
+
+            float width = static_cast<float>(size.x) * scale;
+            float height = static_cast<float>(size.y) * scale;
+
+            sprite.setPosition({
+                400.f - width / 2.f,
+                130.f + (285.f - height) / 2.f
+                });
+
+            window.draw(sprite);
+        };
+
     auto countClues = [&]()
         {
             int count = 0;
 
-            if (foundCup) count++;
-            if (foundPhoto) count++;
-            if (foundLetter) count++;
+            for (bool found : foundClues)
+            {
+                if (found)
+                    count++;
+            }
 
             return count;
         };
 
-    // Игровой цикл
+    // --------------------------------------------------
+    // ИГРОВОЙ ЦИКЛ
+    // --------------------------------------------------
+
     while (window.isOpen())
     {
         while (const std::optional event = window.pollEvent())
@@ -242,10 +282,9 @@ int main()
             if (event->is<sf::Event::Closed>())
                 window.close();
 
-            // Клавиатура
+            // КЛАВИАТУРА
             if (const auto* key = event->getIf<sf::Event::KeyPressed>())
             {
-                // Полноэкранный режим F11
                 if (key->code == sf::Keyboard::Key::F11)
                 {
                     fullscreen = !fullscreen;
@@ -254,7 +293,7 @@ int main()
                     {
                         window.create(
                             sf::VideoMode({ 800u, 600u }),
-                            "The Blackwood Mystery",
+                            "The Mystery of the Last Letter",
                             sf::State::Fullscreen
                         );
                     }
@@ -262,7 +301,7 @@ int main()
                     {
                         window.create(
                             sf::VideoMode({ 800u, 600u }),
-                            "The Blackwood Mystery",
+                            "The Mystery of the Last Letter",
                             sf::State::Windowed
                         );
                     }
@@ -270,11 +309,14 @@ int main()
                     window.setFramerateLimit(60);
                 }
 
-                // Escape
                 if (key->code == sf::Keyboard::Key::Escape)
                 {
                     if (state == GameState::Inspect ||
                         state == GameState::Journal)
+                    {
+                        state = GameState::LivingRoom;
+                    }
+                    else if (state == GameState::Kitchen)
                     {
                         state = GameState::LivingRoom;
                     }
@@ -297,7 +339,7 @@ int main()
                 }
             }
 
-            // Мышь
+            // МЫШЬ
             if (const auto* mouse =
                 event->getIf<sf::Event::MouseButtonPressed>())
             {
@@ -307,71 +349,109 @@ int main()
                 sf::Vector2f position =
                     window.mapPixelToCoords(mouse->position);
 
-                // Главное меню
+                // ГЛАВНОЕ МЕНЮ
+                // На картинке menu.png кнопки уже нарисованы.
+                // Здесь только обработка нажатий по ним.
+
                 if (state == GameState::Menu)
                 {
-                    if (isInside(position, 285.f, 365.f, 230.f, 55.f))
+                    if (isInside(position, 310.f, 320.f, 175.f, 55.f))
+                    {
                         state = GameState::Intro;
-
-                    else if (isInside(position, 285.f, 435.f, 230.f, 55.f))
+                    }
+                    else if (isInside(position, 310.f, 395.f, 175.f, 55.f))
+                    {
+                        state = GameState::Intro;
+                    }
+                    else if (isInside(position, 310.f, 455.f, 175.f, 55.f))
+                    {
                         window.close();
+                    }
                 }
 
-                // Вступление
+                // ВСТУПЛЕНИЕ
                 else if (state == GameState::Intro)
                 {
                     if (isInside(position, 285.f, 490.f, 230.f, 55.f))
                         state = GameState::Letter;
                 }
 
-                // Письмо Генри
+                // ПИСЬМО ГЕНРИ
                 else if (state == GameState::Letter)
                 {
                     if (isInside(position, 285.f, 490.f, 230.f, 55.f))
                         state = GameState::LivingRoom;
                 }
 
-                // Гостиная
+                // ГОСТИНАЯ
                 else if (state == GameState::LivingRoom)
                 {
-                    if (isInside(position, 650.f, 18.f, 135.f, 42.f))
+                    if (isInside(position, 650.f, 15.f, 140.f, 45.f))
                     {
                         state = GameState::Journal;
                     }
                     else if (isInside(position, 65.f, 385.f, 165.f, 155.f))
                     {
-                        selectedClue = Clue::Cup;
+                        selectedClue = 0;
                         state = GameState::Inspect;
                     }
                     else if (isInside(position, 575.f, 55.f, 155.f, 190.f))
                     {
-                        selectedClue = Clue::Photo;
+                        selectedClue = 1;
                         state = GameState::Inspect;
                     }
                     else if (isInside(position, 300.f, 525.f, 280.f, 70.f))
                     {
-                        selectedClue = Clue::HiddenLetter;
+                        selectedClue = 2;
                         state = GameState::Inspect;
+                    }
+                    else if (isInside(position, 300.f, 15.f, 200.f, 45.f))
+                    {
+                        state = GameState::Kitchen;
                     }
                 }
 
-                // Осмотр улики
+                // КУХНЯ
+                else if (state == GameState::Kitchen)
+                {
+                    if (isInside(position, 650.f, 15.f, 140.f, 45.f))
+                    {
+                        state = GameState::Journal;
+                    }
+                    else if (isInside(position, 55.f, 120.f, 175.f, 190.f))
+                    {
+                        selectedClue = 3;
+                        state = GameState::Inspect;
+                    }
+                    else if (isInside(position, 300.f, 330.f, 200.f, 200.f))
+                    {
+                        selectedClue = 4;
+                        state = GameState::Inspect;
+                    }
+                    else if (isInside(position, 575.f, 120.f, 175.f, 190.f))
+                    {
+                        selectedClue = 5;
+                        state = GameState::Inspect;
+                    }
+                    else if (isInside(position, 20.f, 15.f, 180.f, 45.f))
+                    {
+                        state = GameState::LivingRoom;
+                    }
+                }
+
+                // ОСМОТР УЛИКИ
                 else if (state == GameState::Inspect)
                 {
                     if (isInside(position, 270.f, 505.f, 260.f, 55.f))
                     {
-                        if (selectedClue == Clue::Cup)
-                            foundCup = true;
-
-                        if (selectedClue == Clue::Photo)
-                            foundPhoto = true;
-
-                        if (selectedClue == Clue::HiddenLetter)
-                            foundLetter = true;
+                        foundClues[selectedClue] = true;
                     }
                     else if (isInside(position, 35.f, 520.f, 180.f, 50.f))
                     {
-                        state = GameState::LivingRoom;
+                        if (selectedClue < 3)
+                            state = GameState::LivingRoom;
+                        else
+                            state = GameState::Kitchen;
                     }
                     else if (isInside(position, 585.f, 520.f, 180.f, 50.f))
                     {
@@ -379,38 +459,35 @@ int main()
                     }
                 }
 
-                // Журнал
+                // ЖУРНАЛ
                 else if (state == GameState::Journal)
                 {
                     if (isInside(position, 35.f, 520.f, 180.f, 50.f))
+                    {
                         state = GameState::LivingRoom;
+                    }
                 }
             }
         }
 
         window.clear(backgroundColor);
 
+        // --------------------------------------------------
         // ГЛАВНОЕ МЕНЮ
+        // --------------------------------------------------
+
         if (state == GameState::Menu)
         {
-            if (menuSprite)
-                window.draw(*menuSprite);
+            drawBackground(menuTexture);
 
-            drawPanel(210.f, 280.f, 380.f, 235.f);
-
-            drawCenteredText(
-                L"\u0422\u0430\u0439\u043d\u0430 \u0434\u043e\u043c\u0430 \u0411\u043b\u044d\u043a\u0432\u0443\u0434\u043e\u0432",
-                27, 400.f, 320.f
-            );
-
-            drawButton(285.f, 365.f, 230.f, 55.f,
-                L"\u041d\u0430\u0447\u0430\u0442\u044c \u0438\u0433\u0440\u0443");
-
-            drawButton(285.f, 435.f, 230.f, 55.f,
-                L"\u0412\u044b\u0445\u043e\u0434");
+            // Заголовок и кнопки не рисуем повторно:
+            // они уже находятся на изображении menu.png.
         }
 
+        // --------------------------------------------------
         // ВСТУПЛЕНИЕ
+        // --------------------------------------------------
+
         else if (state == GameState::Intro)
         {
             drawPanel(85.f, 95.f, 630.f, 410.f);
@@ -422,39 +499,37 @@ int main()
 
             drawText(
                 L"\u041e\u043a\u0442\u044f\u0431\u0440\u044c 1897 \u0433\u043e\u0434\u0430.",
-                23, 130.f, 205.f
+                22, 130.f, 205.f
             );
 
             drawText(
-                L"\u0412\u044b \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u0438 \u043f\u0440\u0438\u0433\u043b\u0430\u0448\u0435\u043d\u0438\u0435 \u0432 \u0441\u0442\u0430\u0440\u044b\u0439",
-                18, 130.f, 260.f
+                L"\u0412\u044b \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u0438 \u043f\u0438\u0441\u044c\u043c\u043e",
+                19, 130.f, 260.f
             );
 
             drawText(
-                L"\u043e\u0441\u043e\u0431\u043d\u044f\u043a \u0441\u0435\u043c\u044c\u0438 \u0411\u043b\u044d\u043a\u0432\u0443\u0434.",
-                18, 130.f, 295.f
+                L"\u043e\u0442 \u0445\u043e\u0437\u044f\u0438\u043d\u0430 \u0441\u0442\u0430\u0440\u043e\u0433\u043e \u043e\u0441\u043e\u0431\u043d\u044f\u043a\u0430.",
+                19, 130.f, 295.f
             );
 
             drawText(
-                L"\u0425\u043e\u0437\u044f\u0438\u043d \u0434\u043e\u043c\u0430 \u0438\u0441\u0447\u0435\u0437 \u043f\u0440\u0438",
-                18, 130.f, 330.f
+                L"\u0413\u0435\u043d\u0440\u0438 \u0411\u043b\u044d\u043a\u0432\u0443\u0434 \u0431\u0435\u0441\u0441\u043b\u0435\u0434\u043d\u043e",
+                19, 130.f, 345.f
             );
 
             drawText(
-                L"\u0442\u0430\u0438\u043d\u0441\u0442\u0432\u0435\u043d\u043d\u044b\u0445 \u043e\u0431\u0441\u0442\u043e\u044f\u0442\u0435\u043b\u044c\u0441\u0442\u0432\u0430\u0445.",
-                18, 130.f, 365.f
-            );
-
-            drawText(
-                L"\u0412\u0430\u043c \u043f\u0440\u0435\u0434\u0441\u0442\u043e\u0438\u0442 \u0432\u044b\u044f\u0441\u043d\u0438\u0442\u044c, \u0447\u0442\u043e \u043f\u0440\u043e\u0438\u0437\u043e\u0448\u043b\u043e.",
-                18, 130.f, 400.f
+                L"\u0438\u0441\u0447\u0435\u0437. \u0412\u0430\u043c \u043f\u0440\u0435\u0434\u0441\u0442\u043e\u0438\u0442 \u043d\u0430\u0439\u0442\u0438 \u0435\u0433\u043e.",
+                19, 130.f, 380.f
             );
 
             drawButton(285.f, 490.f, 230.f, 55.f,
                 L"\u0414\u0430\u043b\u0435\u0435");
         }
 
+        // --------------------------------------------------
         // ПИСЬМО
+        // --------------------------------------------------
+
         else if (state == GameState::Letter)
         {
             drawPanel(70.f, 55.f, 660.f, 490.f);
@@ -466,100 +541,123 @@ int main()
 
             drawText(
                 L"\u041e\u0441\u043e\u0431\u043d\u044f\u043a \u0411\u043b\u044d\u043a\u0432\u0443\u0434. 14 \u043e\u043a\u0442\u044f\u0431\u0440\u044f 1897 \u0433\u043e\u0434\u0430.",
-                17, 110.f, 160.f
+                16, 110.f, 160.f
             );
 
             drawText(
-                L"\u0423\u0432\u0430\u0436\u0430\u0435\u043c\u044b\u0439 \u0434\u0440\u0443\u0433,",
-                19, 110.f, 220.f
+                L"\u0423\u0432\u0430\u0436\u0430\u0435\u043c\u044b\u0439 \u0433\u043e\u0441\u043f\u043e\u0434\u0438\u043d \u0434\u0435\u0442\u0435\u043a\u0442\u0438\u0432!",
+                18, 110.f, 220.f
             );
 
             drawText(
-                L"\u0415\u0441\u043b\u0438 \u044d\u0442\u043e \u043f\u0438\u0441\u044c\u043c\u043e \u0434\u043e\u0448\u043b\u043e \u0434\u043e \u0432\u0430\u0441,",
-                18, 110.f, 265.f
+                L"\u0412 \u043c\u043e\u0451\u043c \u0434\u043e\u043c\u0435 \u043f\u0440\u043e\u0438\u0441\u0445\u043e\u0434\u0438\u0442 \u0447\u0442\u043e-\u0442\u043e \u0441\u0442\u0440\u0430\u043d\u043d\u043e\u0435.",
+                17, 110.f, 270.f
             );
 
             drawText(
-                L"\u0437\u043d\u0430\u0447\u0438\u0442, \u043c\u043e\u0438 \u043e\u043f\u0430\u0441\u0435\u043d\u0438\u044f \u043e\u043f\u0440\u0430\u0432\u0434\u0430\u043b\u0438\u0441\u044c.",
-                18, 110.f, 300.f
+                L"\u042f \u0431\u043e\u043b\u044c\u0448\u0435 \u043d\u0435 \u043c\u043e\u0433\u0443 \u0434\u043e\u0432\u0435\u0440\u044f\u0442\u044c",
+                17, 110.f, 305.f
             );
 
             drawText(
-                L"\u0412 \u044d\u0442\u043e\u043c \u0434\u043e\u043c\u0435 \u043a\u0442\u043e-\u0442\u043e \u0441\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u043f\u0440\u0430\u0432\u0434\u0443.",
-                18, 110.f, 335.f
+                L"\u0434\u0430\u0436\u0435 \u0442\u0435\u043c, \u043a\u0442\u043e \u0436\u0438\u0432\u0451\u0442 \u0440\u044f\u0434\u043e\u043c.",
+                17, 110.f, 340.f
             );
 
             drawText(
-                L"\u041d\u0435 \u0434\u043e\u0432\u0435\u0440\u044f\u0439\u0442\u0435 \u043d\u0438\u043a\u043e\u043c\u0443.",
-                18, 110.f, 370.f
+                L"\u041d\u0435 \u0434\u043e\u0432\u0435\u0440\u044f\u0439\u0442\u0435 \u0442\u043e\u043c\u0443, \u043a\u0442\u043e \u0432\u0441\u0442\u0440\u0435\u0442\u0438\u0442 \u0432\u0430\u0441 \u0443 \u0434\u0432\u0435\u0440\u0435.",
+                15, 110.f, 390.f
             );
 
             drawText(
                 L"\u0413\u0435\u043d\u0440\u0438 \u0411\u043b\u044d\u043a\u0432\u0443\u0434",
-                19, 110.f, 420.f
+                18, 110.f, 440.f
             );
 
             drawButton(285.f, 490.f, 230.f, 55.f,
                 L"\u041d\u0430\u0447\u0430\u0442\u044c \u043e\u0441\u043c\u043e\u0442\u0440");
         }
 
+        // --------------------------------------------------
         // ГОСТИНАЯ
+        // --------------------------------------------------
+
         else if (state == GameState::LivingRoom)
         {
-            window.draw(roomSprite);
+            drawBackground(livingRoomTexture);
 
             drawPanel(10.f, 10.f, 360.f, 55.f);
 
             drawText(
                 L"\u0413\u043e\u0441\u0442\u0438\u043d\u0430\u044f: \u0438\u0449\u0438\u0442\u0435 \u0443\u043b\u0438\u043a\u0438",
-                18, 22.f, 24.f
+                17, 22.f, 24.f
             );
 
-            drawButton(650.f, 18.f, 135.f, 42.f,
+            drawButton(650.f, 15.f, 140.f, 45.f,
                 L"\u0416\u0443\u0440\u043d\u0430\u043b");
+
+            drawButton(300.f, 15.f, 200.f, 45.f,
+                L"\u041d\u0430 \u043a\u0443\u0445\u043d\u044e");
 
             drawText(
                 L"\u041d\u0430\u0439\u0434\u0435\u043d\u043e: " +
-                std::to_wstring(countClues()) + L"/3",
-                18, 20.f, 565.f
+                std::to_wstring(countClues()) + L"/6",
+                17, 20.f, 565.f
             );
         }
 
-        // ОСМОТР УЛИКИ
-        else if (state == GameState::Inspect)
+        // --------------------------------------------------
+        // КУХНЯ
+        // --------------------------------------------------
+
+        else if (state == GameState::Kitchen)
         {
-            drawPanel(35.f, 25.f, 730.f, 550.f);
+            drawBackground(kitchenTexture);
 
-            int index = static_cast<int>(selectedClue);
-
-            drawCenteredText(
-                clueNames[index],
-                25, 400.f, 65.f
-            );
-
-            if (selectedClue == Clue::Cup)
-                window.draw(cupSprite);
-
-            else if (selectedClue == Clue::Photo)
-                window.draw(photoSprite);
-
-            else if (selectedClue == Clue::HiddenLetter)
-                window.draw(letterSprite);
+            drawPanel(10.f, 10.f, 360.f, 55.f);
 
             drawText(
-                clueDescriptions[index],
-                15, 75.f, 455.f
+                L"\u041a\u0443\u0445\u043d\u044f: \u0438\u0449\u0438\u0442\u0435 \u0443\u043b\u0438\u043a\u0438",
+                18, 22.f, 24.f
+            );
+
+            drawButton(650.f, 15.f, 140.f, 45.f,
+                L"\u0416\u0443\u0440\u043d\u0430\u043b");
+
+            drawButton(20.f, 15.f, 180.f, 45.f,
+                L"\u0412 \u0433\u043e\u0441\u0442\u0438\u043d\u0443\u044e");
+
+            drawText(
+                L"\u041d\u0430\u0439\u0434\u0435\u043d\u043e: " +
+                std::to_wstring(countClues()) + L"/6",
+                17, 20.f, 565.f
+            );
+        }
+
+        // --------------------------------------------------
+        // ОСМОТР УЛИКИ
+        // --------------------------------------------------
+
+        else if (state == GameState::Inspect)
+        {
+            drawPanel(25.f, 15.f, 750.f, 570.f);
+
+            drawCenteredText(
+                clueNames[selectedClue],
+                24, 400.f, 65.f
+            );
+
+            drawClueImage(selectedClue);
+
+            drawText(
+                clueDescriptions[selectedClue],
+                15, 65.f, 440.f
             );
 
             drawButton(35.f, 520.f, 180.f, 50.f,
                 L"\u041d\u0430\u0437\u0430\u0434");
 
-            bool alreadyFound =
-                (selectedClue == Clue::Cup && foundCup) ||
-                (selectedClue == Clue::Photo && foundPhoto) ||
-                (selectedClue == Clue::HiddenLetter && foundLetter);
-
-            if (alreadyFound)
+            if (foundClues[selectedClue])
             {
                 drawButton(270.f, 505.f, 260.f, 55.f,
                     L"\u0423\u0436\u0435 \u0432 \u0436\u0443\u0440\u043d\u0430\u043b\u0435");
@@ -574,52 +672,50 @@ int main()
                 L"\u0416\u0443\u0440\u043d\u0430\u043b");
         }
 
+        // --------------------------------------------------
         // ЖУРНАЛ
+        // --------------------------------------------------
+
         else if (state == GameState::Journal)
         {
-            drawPanel(65.f, 45.f, 670.f, 510.f);
+            drawPanel(55.f, 35.f, 690.f, 530.f);
 
             drawCenteredText(
                 L"\u0416\u0443\u0440\u043d\u0430\u043b \u0440\u0430\u0441\u0441\u043b\u0435\u0434\u043e\u0432\u0430\u043d\u0438\u044f",
-                27, 400.f, 90.f
+                26, 400.f, 75.f
             );
 
-            float y = 165.f;
+            float y = 125.f;
 
-            if (foundCup)
+            for (int i = 0; i < 6; i++)
             {
-                drawText(L"\u2022 " + clueNames[0], 20, 115.f, y);
-                y += 55.f;
-            }
+                if (foundClues[i])
+                {
+                    drawText(
+                        L"\u2022 " + clueNames[i],
+                        17, 100.f, y
+                    );
 
-            if (foundPhoto)
-            {
-                drawText(L"\u2022 " + clueNames[1], 20, 115.f, y);
-                y += 55.f;
-            }
-
-            if (foundLetter)
-            {
-                drawText(L"\u2022 " + clueNames[2], 20, 115.f, y);
-                y += 55.f;
+                    y += 48.f;
+                }
             }
 
             if (countClues() == 0)
             {
                 drawText(
-                    L"\u041f\u043e\u043a\u0430 \u043d\u0435\u0442 \u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u043d\u044b\u0445 \u0443\u043b\u0438\u043a.",
-                    20, 115.f, 170.f
+                    L"\u041f\u043e\u043a\u0430 \u043d\u0435\u0442 \u043d\u0430\u0439\u0434\u0435\u043d\u043d\u044b\u0445 \u0443\u043b\u0438\u043a.",
+                    19, 110.f, 150.f
                 );
             }
 
             drawText(
                 L"\u0412\u0441\u0435\u0433\u043e: " +
-                std::to_wstring(countClues()) + L"/3",
-                19, 115.f, 440.f
+                std::to_wstring(countClues()) + L"/6",
+                19, 100.f, 450.f
             );
 
             drawButton(35.f, 520.f, 180.f, 50.f,
-                L"\u0412 \u0433\u043e\u0441\u0442\u0438\u043d\u0443\u044e");
+                L"\u041d\u0430\u0437\u0430\u0434");
         }
 
         window.display();
