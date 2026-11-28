@@ -4,6 +4,8 @@
 #include <string>
 #include <array>
 #include <optional>
+#include <algorithm>
+#include <sstream>
 
 enum class GameState
 {
@@ -141,28 +143,61 @@ int main()
     // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
     // --------------------------------------------------
 
+    // Текст автоматически переносится по словам и не выходит за заданную ширину.
     auto drawText = [&](const std::wstring& string,
-        unsigned int size, float x, float y)
+        unsigned int size, float x, float y, float maxWidth = 680.f)
         {
-            sf::Text text(font, string, size);
-            text.setFillColor(textColor);
-            text.setPosition({ x, y });
-            window.draw(text);
+            std::wstringstream words(string);
+            std::wstring word;
+            std::wstring line;
+            float lineY = y;
+
+            while (words >> word)
+            {
+                std::wstring candidate = line.empty() ? word : line + L" " + word;
+                sf::Text measure(font, candidate, size);
+
+                if (!line.empty() && measure.getLocalBounds().size.x > maxWidth)
+                {
+                    sf::Text text(font, line, size);
+                    text.setFillColor(textColor);
+                    text.setPosition({ x, lineY });
+                    window.draw(text);
+
+                    line = word;
+                    lineY += font.getLineSpacing(size) * 1.18f;
+                }
+                else
+                {
+                    line = candidate;
+                }
+            }
+
+            if (!line.empty())
+            {
+                sf::Text text(font, line, size);
+                text.setFillColor(textColor);
+                text.setPosition({ x, lineY });
+                window.draw(text);
+            }
         };
 
     auto drawCenteredText = [&](const std::wstring& string,
         unsigned int size, float x, float y)
         {
             sf::Text text(font, string, size);
+            while (text.getLocalBounds().size.x > 720.f && size > 12)
+            {
+                --size;
+                text.setCharacterSize(size);
+            }
+
             text.setFillColor(textColor);
-
             sf::FloatRect bounds = text.getLocalBounds();
-
             text.setOrigin({
                 bounds.position.x + bounds.size.x / 2.f,
                 bounds.position.y + bounds.size.y / 2.f
                 });
-
             text.setPosition({ x, y });
             window.draw(text);
         };
@@ -185,29 +220,29 @@ int main()
         const std::wstring& label)
         {
             sf::RectangleShape button({ width, height });
-
             button.setPosition({ x, y });
             button.setFillColor(sf::Color(65, 38, 35));
             button.setOutlineColor(goldColor);
             button.setOutlineThickness(2.f);
-
             window.draw(button);
 
-            sf::Text text(font, label, 18);
+            unsigned int fontSize = 18;
+            sf::Text text(font, label, fontSize);
+
+            // Уменьшаем шрифт, если надпись не помещается в кнопку.
+            while (text.getLocalBounds().size.x > width - 18.f && fontSize > 11)
+            {
+                --fontSize;
+                text.setCharacterSize(fontSize);
+            }
+
             text.setFillColor(textColor);
-
             sf::FloatRect bounds = text.getLocalBounds();
-
             text.setOrigin({
                 bounds.position.x + bounds.size.x / 2.f,
                 bounds.position.y + bounds.size.y / 2.f
                 });
-
-            text.setPosition({
-                x + width / 2.f,
-                y + height / 2.f
-                });
-
+            text.setPosition({ x + width / 2.f, y + height / 2.f });
             window.draw(text);
         };
 
@@ -311,8 +346,11 @@ int main()
 
                 if (key->code == sf::Keyboard::Key::Escape)
                 {
-                    if (state == GameState::Inspect ||
-                        state == GameState::Journal)
+                    if (state == GameState::Inspect)
+                    {
+                        state = selectedClue < 3 ? GameState::LivingRoom : GameState::Kitchen;
+                    }
+                    else if (state == GameState::Journal)
                     {
                         state = GameState::LivingRoom;
                     }
@@ -372,21 +410,21 @@ int main()
                 // ВСТУПЛЕНИЕ
                 else if (state == GameState::Intro)
                 {
-                    if (isInside(position, 285.f, 490.f, 230.f, 55.f))
+                    if (isInside(position, 285.f, 492.f, 230.f, 48.f))
                         state = GameState::Letter;
                 }
 
                 // ПИСЬМО ГЕНРИ
                 else if (state == GameState::Letter)
                 {
-                    if (isInside(position, 285.f, 490.f, 230.f, 55.f))
+                    if (isInside(position, 285.f, 492.f, 230.f, 48.f))
                         state = GameState::LivingRoom;
                 }
 
                 // ГОСТИНАЯ
                 else if (state == GameState::LivingRoom)
                 {
-                    if (isInside(position, 650.f, 15.f, 140.f, 45.f))
+                    if (isInside(position, 650.f, 15.f, 140.f, 48.f))
                     {
                         state = GameState::Journal;
                     }
@@ -400,12 +438,12 @@ int main()
                         selectedClue = 1;
                         state = GameState::Inspect;
                     }
-                    else if (isInside(position, 300.f, 525.f, 280.f, 70.f))
+                    else if (isInside(position, 300.f, 490.f, 280.f, 50.f))
                     {
                         selectedClue = 2;
                         state = GameState::Inspect;
                     }
-                    else if (isInside(position, 300.f, 15.f, 200.f, 45.f))
+                    else if (isInside(position, 20.f, 15.f, 180.f, 48.f))
                     {
                         state = GameState::Kitchen;
                     }
@@ -414,7 +452,7 @@ int main()
                 // КУХНЯ
                 else if (state == GameState::Kitchen)
                 {
-                    if (isInside(position, 650.f, 15.f, 140.f, 45.f))
+                    if (isInside(position, 650.f, 15.f, 140.f, 48.f))
                     {
                         state = GameState::Journal;
                     }
@@ -433,7 +471,7 @@ int main()
                         selectedClue = 5;
                         state = GameState::Inspect;
                     }
-                    else if (isInside(position, 20.f, 15.f, 180.f, 45.f))
+                    else if (isInside(position, 20.f, 15.f, 180.f, 48.f))
                     {
                         state = GameState::LivingRoom;
                     }
@@ -442,18 +480,18 @@ int main()
                 // ОСМОТР УЛИКИ
                 else if (state == GameState::Inspect)
                 {
-                    if (isInside(position, 270.f, 505.f, 260.f, 55.f))
+                    if (isInside(position, 270.f, 500.f, 260.f, 48.f))
                     {
                         foundClues[selectedClue] = true;
                     }
-                    else if (isInside(position, 35.f, 520.f, 180.f, 50.f))
+                    else if (isInside(position, 35.f, 520.f, 180.f, 48.f))
                     {
                         if (selectedClue < 3)
                             state = GameState::LivingRoom;
                         else
                             state = GameState::Kitchen;
                     }
-                    else if (isInside(position, 585.f, 520.f, 180.f, 50.f))
+                    else if (isInside(position, 585.f, 520.f, 180.f, 48.f))
                     {
                         state = GameState::Journal;
                     }
@@ -462,7 +500,7 @@ int main()
                 // ЖУРНАЛ
                 else if (state == GameState::Journal)
                 {
-                    if (isInside(position, 35.f, 520.f, 180.f, 50.f))
+                    if (isInside(position, 35.f, 520.f, 180.f, 48.f))
                     {
                         state = GameState::LivingRoom;
                     }
@@ -504,25 +542,25 @@ int main()
 
             drawText(
                 L"\u0412\u044b \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u0438 \u043f\u0438\u0441\u044c\u043c\u043e",
-                19, 130.f, 260.f
+                19, 130.f, 260.f, 530.f
             );
 
             drawText(
                 L"\u043e\u0442 \u0445\u043e\u0437\u044f\u0438\u043d\u0430 \u0441\u0442\u0430\u0440\u043e\u0433\u043e \u043e\u0441\u043e\u0431\u043d\u044f\u043a\u0430.",
-                19, 130.f, 295.f
+                19, 130.f, 295.f, 530.f
             );
 
             drawText(
                 L"\u0413\u0435\u043d\u0440\u0438 \u0411\u043b\u044d\u043a\u0432\u0443\u0434 \u0431\u0435\u0441\u0441\u043b\u0435\u0434\u043d\u043e",
-                19, 130.f, 345.f
+                19, 130.f, 345.f, 530.f
             );
 
             drawText(
                 L"\u0438\u0441\u0447\u0435\u0437. \u0412\u0430\u043c \u043f\u0440\u0435\u0434\u0441\u0442\u043e\u0438\u0442 \u043d\u0430\u0439\u0442\u0438 \u0435\u0433\u043e.",
-                19, 130.f, 380.f
+                19, 130.f, 380.f, 530.f
             );
 
-            drawButton(285.f, 490.f, 230.f, 55.f,
+            drawButton(285.f, 492.f, 230.f, 48.f,
                 L"\u0414\u0430\u043b\u0435\u0435");
         }
 
@@ -551,22 +589,22 @@ int main()
 
             drawText(
                 L"\u0412 \u043c\u043e\u0451\u043c \u0434\u043e\u043c\u0435 \u043f\u0440\u043e\u0438\u0441\u0445\u043e\u0434\u0438\u0442 \u0447\u0442\u043e-\u0442\u043e \u0441\u0442\u0440\u0430\u043d\u043d\u043e\u0435.",
-                17, 110.f, 270.f
+                17, 110.f, 270.f, 570.f
             );
 
             drawText(
                 L"\u042f \u0431\u043e\u043b\u044c\u0448\u0435 \u043d\u0435 \u043c\u043e\u0433\u0443 \u0434\u043e\u0432\u0435\u0440\u044f\u0442\u044c",
-                17, 110.f, 305.f
+                17, 110.f, 305.f, 570.f
             );
 
             drawText(
                 L"\u0434\u0430\u0436\u0435 \u0442\u0435\u043c, \u043a\u0442\u043e \u0436\u0438\u0432\u0451\u0442 \u0440\u044f\u0434\u043e\u043c.",
-                17, 110.f, 340.f
+                17, 110.f, 340.f, 570.f
             );
 
             drawText(
                 L"\u041d\u0435 \u0434\u043e\u0432\u0435\u0440\u044f\u0439\u0442\u0435 \u0442\u043e\u043c\u0443, \u043a\u0442\u043e \u0432\u0441\u0442\u0440\u0435\u0442\u0438\u0442 \u0432\u0430\u0441 \u0443 \u0434\u0432\u0435\u0440\u0435.",
-                15, 110.f, 390.f
+                15, 110.f, 390.f, 570.f
             );
 
             drawText(
@@ -574,7 +612,7 @@ int main()
                 18, 110.f, 440.f
             );
 
-            drawButton(285.f, 490.f, 230.f, 55.f,
+            drawButton(285.f, 492.f, 230.f, 48.f,
                 L"\u041d\u0430\u0447\u0430\u0442\u044c \u043e\u0441\u043c\u043e\u0442\u0440");
         }
 
@@ -586,23 +624,23 @@ int main()
         {
             drawBackground(livingRoomTexture);
 
-            drawPanel(10.f, 10.f, 360.f, 55.f);
+            drawPanel(210.f, 10.f, 380.f, 55.f);
 
             drawText(
                 L"\u0413\u043e\u0441\u0442\u0438\u043d\u0430\u044f: \u0438\u0449\u0438\u0442\u0435 \u0443\u043b\u0438\u043a\u0438",
-                17, 22.f, 24.f
+                17, 225.f, 24.f
             );
 
-            drawButton(650.f, 15.f, 140.f, 45.f,
+            drawButton(650.f, 15.f, 140.f, 48.f,
                 L"\u0416\u0443\u0440\u043d\u0430\u043b");
 
-            drawButton(300.f, 15.f, 200.f, 45.f,
+            drawButton(20.f, 15.f, 180.f, 48.f,
                 L"\u041d\u0430 \u043a\u0443\u0445\u043d\u044e");
 
             drawText(
                 L"\u041d\u0430\u0439\u0434\u0435\u043d\u043e: " +
                 std::to_wstring(countClues()) + L"/6",
-                17, 20.f, 565.f
+                17, 20.f, 555.f
             );
         }
 
@@ -614,23 +652,23 @@ int main()
         {
             drawBackground(kitchenTexture);
 
-            drawPanel(10.f, 10.f, 360.f, 55.f);
+            drawPanel(210.f, 10.f, 380.f, 55.f);
 
             drawText(
                 L"\u041a\u0443\u0445\u043d\u044f: \u0438\u0449\u0438\u0442\u0435 \u0443\u043b\u0438\u043a\u0438",
-                18, 22.f, 24.f
+                18, 225.f, 24.f
             );
 
-            drawButton(650.f, 15.f, 140.f, 45.f,
+            drawButton(650.f, 15.f, 140.f, 48.f,
                 L"\u0416\u0443\u0440\u043d\u0430\u043b");
 
-            drawButton(20.f, 15.f, 180.f, 45.f,
+            drawButton(20.f, 15.f, 180.f, 48.f,
                 L"\u0412 \u0433\u043e\u0441\u0442\u0438\u043d\u0443\u044e");
 
             drawText(
                 L"\u041d\u0430\u0439\u0434\u0435\u043d\u043e: " +
                 std::to_wstring(countClues()) + L"/6",
-                17, 20.f, 565.f
+                17, 20.f, 555.f
             );
         }
 
@@ -651,24 +689,24 @@ int main()
 
             drawText(
                 clueDescriptions[selectedClue],
-                15, 65.f, 440.f
+                15, 65.f, 430.f, 670.f
             );
 
-            drawButton(35.f, 520.f, 180.f, 50.f,
+            drawButton(35.f, 520.f, 180.f, 48.f,
                 L"\u041d\u0430\u0437\u0430\u0434");
 
             if (foundClues[selectedClue])
             {
-                drawButton(270.f, 505.f, 260.f, 55.f,
+                drawButton(270.f, 500.f, 260.f, 48.f,
                     L"\u0423\u0436\u0435 \u0432 \u0436\u0443\u0440\u043d\u0430\u043b\u0435");
             }
             else
             {
-                drawButton(270.f, 505.f, 260.f, 55.f,
+                drawButton(270.f, 500.f, 260.f, 48.f,
                     L"\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u0432 \u0436\u0443\u0440\u043d\u0430\u043b");
             }
 
-            drawButton(585.f, 520.f, 180.f, 50.f,
+            drawButton(585.f, 520.f, 180.f, 48.f,
                 L"\u0416\u0443\u0440\u043d\u0430\u043b");
         }
 
@@ -693,7 +731,7 @@ int main()
                 {
                     drawText(
                         L"\u2022 " + clueNames[i],
-                        17, 100.f, y
+                        17, 100.f, y, 580.f
                     );
 
                     y += 48.f;
@@ -714,7 +752,7 @@ int main()
                 19, 100.f, 450.f
             );
 
-            drawButton(35.f, 520.f, 180.f, 50.f,
+            drawButton(35.f, 520.f, 180.f, 48.f,
                 L"\u041d\u0430\u0437\u0430\u0434");
         }
 
