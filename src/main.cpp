@@ -15,8 +15,10 @@ enum class GameState
     LivingRoom,
     Kitchen,
     Bathroom,
+    Bedroom,
     Inspect,
-    Journal
+    Journal,
+    Interrogation
 };
 
 int main()
@@ -48,8 +50,9 @@ int main()
     sf::Texture livingRoomTexture;
     sf::Texture kitchenTexture;
     sf::Texture bathroomTexture;
+    sf::Texture bedroomTexture;
 
-    std::array<sf::Texture, 9> clueTextures;
+    std::array<sf::Texture, 12> clueTextures;
 
     if (!menuTexture.loadFromFile("assets/menu.png"))
     {
@@ -75,7 +78,13 @@ int main()
         return 1;
     }
 
-    const std::array<std::string, 9> clueFiles =
+    if (!bedroomTexture.loadFromFile("assets/bedroom.png"))
+    {
+        std::cout << "Cannot load bedroom.png\n";
+        return 1;
+    }
+
+    const std::array<std::string, 12> clueFiles =
     {
         "assets/broken_cup.png",
         "assets/old_photo.png",
@@ -85,10 +94,13 @@ int main()
         "assets/kitchen_note.png",
         "assets/dirty_footprints.png",
         "assets/black_cloth.png",
-        "assets/fogged_mirror.png"
+        "assets/fogged_mirror.png",
+        "assets/personal_diary.png",
+        "assets/james_portrait.png",
+        "assets/secret_documents.png"
     };
 
-    for (int i = 0; i < 9; i++)
+    for (int i = 0; i < 12; i++)
     {
         if (!clueTextures[i].loadFromFile(clueFiles[i]))
         {
@@ -105,7 +117,7 @@ int main()
 
     bool fullscreen = false;
 
-    std::array<bool, 9> foundClues = {};
+    std::array<bool, 12> foundClues = {};
 
     int selectedClue = 0;
     GameState journalReturnState = GameState::LivingRoom;
@@ -114,7 +126,7 @@ int main()
     // НАЗВАНИЯ УЛИК
     // --------------------------------------------------
 
-    const std::array<std::wstring, 9> clueNames =
+    const std::array<std::wstring, 12> clueNames =
     {
         L"\u0420\u0430\u0437\u0431\u0438\u0442\u0430\u044f \u0447\u0430\u0448\u043a\u0430",
         L"\u0421\u0442\u0430\u0440\u0430\u044f \u0444\u043e\u0442\u043e\u0433\u0440\u0430\u0444\u0438\u044f",
@@ -124,14 +136,17 @@ int main()
         L"\u0417\u0430\u043f\u0438\u0441\u043a\u0430 \u044d\u043a\u043e\u043d\u043e\u043c\u043a\u0438",
         L"\u0413\u0440\u044f\u0437\u043d\u044b\u0435 \u0441\u043b\u0435\u0434\u044b",
         L"\u041e\u0431\u0440\u044b\u0432\u043e\u043a \u0442\u043a\u0430\u043d\u0438",
-        L"\u0417\u0430\u043f\u043e\u0442\u0435\u0432\u0448\u0435\u0435 \u0437\u0435\u0440\u043a\u0430\u043b\u043e"
+        L"\u0417\u0430\u043f\u043e\u0442\u0435\u0432\u0448\u0435\u0435 \u0437\u0435\u0440\u043a\u0430\u043b\u043e",
+        L"\u041b\u0438\u0447\u043d\u044b\u0439 \u0434\u043d\u0435\u0432\u043d\u0438\u043a \u0413\u0435\u043d\u0440\u0438",
+        L"\u041f\u043e\u0440\u0442\u0440\u0435\u0442 \u0414\u0436\u0435\u0439\u043c\u0441\u0430 \u0411\u043b\u044d\u043a\u0432\u0443\u0434\u0430",
+        L"\u0422\u0430\u0439\u043d\u0430\u044f \u043d\u0438\u0448\u0430 \u0438 \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b"
     };
 
     // --------------------------------------------------
     // ОПИСАНИЯ УЛИК
     // --------------------------------------------------
 
-    const std::array<std::wstring, 9> clueDescriptions =
+    const std::array<std::wstring, 12> clueDescriptions =
     {
         L"\u041d\u0430 \u043e\u0441\u043a\u043e\u043b\u043a\u0430\u0445 \u0447\u0430\u0448\u043a\u0438 \u0437\u0430\u043c\u0435\u0442\u043d\u044b \u0441\u043b\u0435\u0434\u044b \u0442\u0451\u043c\u043d\u043e-\u0437\u0435\u043b\u0451\u043d\u043e\u0433\u043e \u0432\u0435\u0449\u0435\u0441\u0442\u0432\u0430. \u0412\u043e\u0437\u043c\u043e\u0436\u043d\u043e, \u0432 \u0447\u0430\u0448\u043a\u0443 \u0447\u0442\u043e-\u0442\u043e \u043f\u043e\u0434\u043c\u0435\u0448\u0430\u043b\u0438.",
 
@@ -149,7 +164,13 @@ int main()
 
         L"\u041d\u0430 \u0440\u0443\u0447\u043a\u0435 \u0441\u0442\u0430\u0440\u043e\u0433\u043e \u0448\u043a\u0430\u0444\u0430 \u0437\u0430\u0446\u0435\u043f\u0438\u043b\u0441\u044f \u043e\u0431\u0440\u044b\u0432\u043e\u043a \u0447\u0451\u0440\u043d\u043e\u0439 \u0442\u043a\u0430\u043d\u0438. \u041e\u043d \u043f\u043e\u0445\u043e\u0436 \u043d\u0430 \u043c\u0430\u0442\u0435\u0440\u0438\u0430\u043b \u0444\u043e\u0440\u043c\u044b \u0434\u0432\u043e\u0440\u0435\u0446\u043a\u043e\u0433\u043e.",
 
-        L"\u041d\u0430 \u0437\u0430\u043f\u043e\u0442\u0435\u0432\u0448\u0435\u043c \u0437\u0435\u0440\u043a\u0430\u043b\u0435 \u043e\u0431\u043d\u0430\u0440\u0443\u0436\u0435\u043d\u044b \u0441\u043b\u0435\u0434\u044b \u043f\u0430\u043b\u044c\u0446\u0435\u0432. \u041a\u0442\u043e-\u0442\u043e \u043d\u0430\u043f\u0438\u0441\u0430\u043b: \u00ab\u041e\u043d \u043d\u0435 \u0442\u043e\u0442, \u0437\u0430 \u043a\u043e\u0433\u043e \u0441\u0435\u0431\u044f \u0432\u044b\u0434\u0430\u0451\u0442\u00bb. \u0422\u043e\u043c\u0430\u0441 \u0441\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u0441\u0432\u043e\u044e \u043d\u0430\u0441\u0442\u043e\u044f\u0449\u0443\u044e \u043b\u0438\u0447\u043d\u043e\u0441\u0442\u044c."
+        L"\u041d\u0430 \u0437\u0430\u043f\u043e\u0442\u0435\u0432\u0448\u0435\u043c \u0437\u0435\u0440\u043a\u0430\u043b\u0435 \u043e\u0431\u043d\u0430\u0440\u0443\u0436\u0435\u043d\u044b \u0441\u043b\u0435\u0434\u044b \u043f\u0430\u043b\u044c\u0446\u0435\u0432. \u041a\u0442\u043e-\u0442\u043e \u043d\u0430\u043f\u0438\u0441\u0430\u043b: \u00ab\u041e\u043d \u043d\u0435 \u0442\u043e\u0442, \u0437\u0430 \u043a\u043e\u0433\u043e \u0441\u0435\u0431\u044f \u0432\u044b\u0434\u0430\u0451\u0442\u00bb. \u0422\u043e\u043c\u0430\u0441 \u0441\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u0441\u0432\u043e\u044e \u043d\u0430\u0441\u0442\u043e\u044f\u0449\u0443\u044e \u043b\u0438\u0447\u043d\u043e\u0441\u0442\u044c.",
+
+        L"\u0412 \u0434\u043d\u0435\u0432\u043d\u0438\u043a\u0435 \u0437\u0430\u043f\u0438\u0441\u0438 \u043e\u0442 3, 8 \u0438 13 \u043e\u043a\u0442\u044f\u0431\u0440\u044f. \u0413\u0435\u043d\u0440\u0438 \u043f\u0438\u0448\u0435\u0442, \u0447\u0442\u043e \u0422\u043e\u043c\u0430\u0441 \u0441\u043b\u0438\u0448\u043a\u043e\u043c \u043c\u043d\u043e\u0433\u043e \u0441\u043f\u0440\u0430\u0448\u0438\u0432\u0430\u0435\u0442 \u043e \u0431\u0440\u0430\u0442\u0435. \u0413\u0435\u043d\u0440\u0438 \u0431\u043e\u0438\u0442\u0441\u044f, \u0447\u0442\u043e \u0422\u043e\u043c\u0430\u0441 \u043d\u0430\u0439\u0434\u0451\u0442 \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b.",
+
+        L"\u041d\u0430 \u043f\u043e\u0440\u0442\u0440\u0435\u0442\u0435 \u0438\u0437\u043e\u0431\u0440\u0430\u0436\u0451\u043d \u0414\u0436\u0435\u0439\u043c\u0441 \u0411\u043b\u044d\u043a\u0432\u0443\u0434, \u043c\u043b\u0430\u0434\u0448\u0438\u0439 \u0431\u0440\u0430\u0442 \u0413\u0435\u043d\u0440\u0438. \u0414\u0435\u0442\u0435\u043a\u0442\u0438\u0432 \u0437\u0430\u043c\u0435\u0447\u0430\u0435\u0442 \u0441\u0445\u043e\u0434\u0441\u0442\u0432\u043e \u0441 \u043d\u0435\u0437\u043d\u0430\u043a\u043e\u043c\u0446\u0435\u043c \u043d\u0430 \u0441\u0442\u0430\u0440\u043e\u0439 \u0444\u043e\u0442\u043e\u0433\u0440\u0430\u0444\u0438\u0438.",
+
+        L"\u0417\u0430 \u0448\u043a\u0430\u0444\u043e\u043c \u043e\u0431\u043d\u0430\u0440\u0443\u0436\u0435\u043d\u0430 \u0442\u0430\u0439\u043d\u0430\u044f \u043d\u0438\u0448\u0430. \u0412 \u043d\u0435\u0439 \u043b\u0435\u0436\u0430\u0442 \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b, \u0441\u0442\u0430\u0440\u044b\u0439 \u043a\u043b\u044e\u0447 \u0438 \u043f\u0438\u0441\u044c\u043c\u043e. \u041e\u043d\u043e \u0434\u043e\u043a\u0430\u0437\u044b\u0432\u0430\u0435\u0442, \u0447\u0442\u043e \u0422\u043e\u043c\u0430\u0441 \u0420\u0438\u0434 \u2014 \u0441\u044b\u043d \u0414\u0436\u0435\u0439\u043c\u0441\u0430. \u0413\u0435\u043d\u0440\u0438 \u0441\u043a\u0440\u044b\u043b \u043e\u0431\u0441\u0442\u043e\u044f\u0442\u0435\u043b\u044c\u0441\u0442\u0432\u0430 \u0435\u0433\u043e \u0441\u043c\u0435\u0440\u0442\u0438 \u0438 \u043d\u0435 \u043f\u0440\u0438\u0437\u043d\u0430\u043b \u043f\u043b\u0435\u043c\u044f\u043d\u043d\u0438\u043a\u0430. \u0422\u043e\u043c\u0430\u0441 \u043f\u0440\u0438\u0448\u0451\u043b \u0432 \u043e\u0441\u043e\u0431\u043d\u044f\u043a \u043f\u043e\u0434 \u0447\u0443\u0436\u043e\u0439 \u0444\u0430\u043c\u0438\u043b\u0438\u0435\u0439, \u0447\u0442\u043e\u0431\u044b \u0443\u0437\u043d\u0430\u0442\u044c \u043f\u0440\u0430\u0432\u0434\u0443."
     };
 
     // --------------------------------------------------
@@ -370,15 +391,24 @@ int main()
                     if (state == GameState::Inspect)
                     {
                         state = selectedClue < 3 ? GameState::LivingRoom :
-                            (selectedClue < 6 ? GameState::Kitchen : GameState::Bathroom);
+                            (selectedClue < 6 ? GameState::Kitchen :
+                            (selectedClue < 9 ? GameState::Bathroom : GameState::Bedroom));
                     }
                     else if (state == GameState::Journal)
                     {
                         state = journalReturnState;
                     }
+                    else if (state == GameState::Bedroom)
+                    {
+                        state = GameState::Bathroom;
+                    }
                     else if (state == GameState::Bathroom)
                     {
                         state = GameState::Kitchen;
+                    }
+                    else if (state == GameState::Interrogation)
+                    {
+                        state = GameState::Bedroom;
                     }
                     else if (state == GameState::Kitchen)
                     {
@@ -536,6 +566,50 @@ int main()
                     {
                         state = GameState::Kitchen;
                     }
+                    else if (isInside(position, 300.f, 540.f, 200.f, 48.f))
+                    {
+                        state = GameState::Bedroom;
+                    }
+                }
+
+                // СПАЛЬНЯ
+                else if (state == GameState::Bedroom)
+                {
+                    if (isInside(position, 650.f, 15.f, 140.f, 48.f))
+                    {
+                        journalReturnState = GameState::Bedroom;
+                        state = GameState::Journal;
+                    }
+                    else if (isInside(position, 105.f, 135.f, 190.f, 210.f))
+                    {
+                        selectedClue = 9;
+                        state = GameState::Inspect;
+                    }
+                    else if (isInside(position, 650.f, 95.f, 100.f, 100.f))
+                    {
+                        selectedClue = 10;
+                        state = GameState::Inspect;
+                    }
+                    else if (isInside(position, 450.f, 70.f, 200.f, 200.f))
+                    {
+                        selectedClue = 11;
+                        state = GameState::Inspect;
+                    }
+                    else if (isInside(position, 20.f, 15.f, 180.f, 48.f))
+                    {
+                        state = GameState::Bathroom;
+                    }
+                    else if (countClues() == 12 && isInside(position, 290.f, 540.f, 220.f, 48.f))
+                    {
+                        state = GameState::Interrogation;
+                    }
+                }
+
+                // ДОПРОС
+                else if (state == GameState::Interrogation)
+                {
+                    if (isInside(position, 285.f, 510.f, 230.f, 48.f))
+                        state = GameState::Menu;
                 }
 
                 // ОСМОТР УЛИКИ
@@ -551,13 +625,16 @@ int main()
                             state = GameState::LivingRoom;
                         else if (selectedClue < 6)
                             state = GameState::Kitchen;
-                        else
+                        else if (selectedClue < 9)
                             state = GameState::Bathroom;
+                        else
+                            state = GameState::Bedroom;
                     }
                     else if (isInside(position, 585.f, 520.f, 180.f, 48.f))
                     {
                         journalReturnState = selectedClue < 3 ? GameState::LivingRoom :
-                            (selectedClue < 6 ? GameState::Kitchen : GameState::Bathroom);
+                            (selectedClue < 6 ? GameState::Kitchen :
+                            (selectedClue < 9 ? GameState::Bathroom : GameState::Bedroom));
                         state = GameState::Journal;
                     }
                 }
@@ -704,7 +781,7 @@ int main()
 
             drawText(
                 L"\u041d\u0430\u0439\u0434\u0435\u043d\u043e: " +
-                std::to_wstring(countClues()) + L"/9",
+                std::to_wstring(countClues()) + L"/12",
                 17, 20.f, 555.f
             );
         }
@@ -735,7 +812,7 @@ int main()
 
             drawText(
                 L"\u041d\u0430\u0439\u0434\u0435\u043d\u043e: " +
-                std::to_wstring(countClues()) + L"/9",
+                std::to_wstring(countClues()) + L"/12",
                 17, 20.f, 555.f
             );
         }
@@ -758,12 +835,42 @@ int main()
                 L"\u0412 \u043a\u0443\u0445\u043d\u044e");
             drawButton(650.f, 15.f, 140.f, 48.f,
                 L"\u0416\u0443\u0440\u043d\u0430\u043b");
+            drawButton(300.f, 540.f, 200.f, 48.f,
+                L"\u0412 \u0441\u043f\u0430\u043b\u044c\u043d\u044e");
 
             drawText(
                 L"\u041d\u0430\u0439\u0434\u0435\u043d\u043e: " +
-                std::to_wstring(countClues()) + L"/9",
+                std::to_wstring(countClues()) + L"/12",
                 17, 20.f, 555.f
             );
+        }
+
+        // --------------------------------------------------
+        // СПАЛЬНЯ
+        // --------------------------------------------------
+
+        else if (state == GameState::Bedroom)
+        {
+            drawBackground(bedroomTexture);
+            drawPanel(210.f, 10.f, 380.f, 55.f);
+            drawText(L"\u0421\u043f\u0430\u043b\u044c\u043d\u044f: \u0438\u0449\u0438\u0442\u0435 \u0443\u043b\u0438\u043a\u0438", 18, 225.f, 24.f, 350.f);
+            drawButton(20.f, 15.f, 180.f, 48.f, L"\u0412 \u0432\u0430\u043d\u043d\u0443\u044e");
+            drawButton(650.f, 15.f, 140.f, 48.f, L"\u0416\u0443\u0440\u043d\u0430\u043b");
+            drawText(L"\u041d\u0430\u0439\u0434\u0435\u043d\u043e: " + std::to_wstring(countClues()) + L"/12", 17, 20.f, 555.f);
+            if (countClues() == 12)
+                drawButton(290.f, 540.f, 220.f, 48.f, L"\u041d\u0430\u0447\u0430\u0442\u044c \u0434\u043e\u043f\u0440\u043e\u0441");
+        }
+
+        // --------------------------------------------------
+        // ДОПРОС И РАЗВЯЗКА
+        // --------------------------------------------------
+
+        else if (state == GameState::Interrogation)
+        {
+            drawPanel(55.f, 45.f, 690.f, 510.f);
+            drawCenteredText(L"\u0414\u043e\u043f\u0440\u043e\u0441 \u0422\u043e\u043c\u0430\u0441\u0430 \u0420\u0438\u0434\u0430", 27, 400.f, 90.f);
+            drawText(L"\u0412\u044b \u043f\u0440\u0435\u0434\u044a\u044f\u0432\u043b\u044f\u0435\u0442\u0435 \u0422\u043e\u043c\u0430\u0441\u0443 \u0434\u043d\u0435\u0432\u043d\u0438\u043a, \u043f\u043e\u0440\u0442\u0440\u0435\u0442 \u0438 \u043f\u0438\u0441\u044c\u043c\u043e \u0438\u0437 \u0442\u0430\u0439\u043d\u0438\u043a\u0430. \u041f\u043e\u043d\u044f\u0432, \u0447\u0442\u043e \u043e\u0442\u043f\u0438\u0440\u0430\u0442\u044c\u0441\u044f \u0431\u0435\u0441\u0441\u043c\u044b\u0441\u043b\u0435\u043d\u043d\u043e, \u043e\u043d \u043f\u0440\u0438\u0437\u043d\u0430\u0451\u0442\u0441\u044f: \u0435\u0433\u043e \u043d\u0430\u0441\u0442\u043e\u044f\u0449\u0435\u0435 \u0438\u043c\u044f \u2014 \u0422\u043e\u043c\u0430\u0441 \u0411\u043b\u044d\u043a\u0432\u0443\u0434, \u0441\u044b\u043d \u0414\u0436\u0435\u0439\u043c\u0441\u0430. \u041e\u043d \u043f\u043e\u0441\u0442\u0443\u043f\u0438\u043b \u0432 \u043e\u0441\u043e\u0431\u043d\u044f\u043a \u043f\u043e\u0434 \u0447\u0443\u0436\u043e\u0439 \u0444\u0430\u043c\u0438\u043b\u0438\u0435\u0439, \u0447\u0442\u043e\u0431\u044b \u0443\u0437\u043d\u0430\u0442\u044c, \u043f\u043e\u0447\u0435\u043c\u0443 \u0435\u0433\u043e \u043e\u0442\u0435\u0446 \u043f\u043e\u0433\u0438\u0431 \u0438 \u043f\u043e\u0447\u0435\u043c\u0443 \u0413\u0435\u043d\u0440\u0438 \u0441\u043a\u0440\u044b\u0432\u0430\u043b \u043f\u0440\u0430\u0432\u0434\u0443. \u041e\u043d \u043f\u0440\u0438\u0437\u043d\u0430\u0451\u0442\u0441\u044f, \u0447\u0442\u043e \u043f\u043e\u0434\u043c\u0435\u0448\u0430\u043b \u0432\u0435\u0449\u0435\u0441\u0442\u0432\u043e \u0432 \u0447\u0430\u0439 \u0438 \u0437\u0430\u043f\u0435\u0440 \u0413\u0435\u043d\u0440\u0438 \u0432 \u0442\u0430\u0439\u043d\u043e\u0439 \u043a\u043e\u043c\u043d\u0430\u0442\u0435, \u043d\u043e \u0443\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442, \u0447\u0442\u043e \u043d\u0435 \u0445\u043e\u0442\u0435\u043b \u0435\u0433\u043e \u0443\u0431\u0438\u0432\u0430\u0442\u044c. \u0413\u0435\u043d\u0440\u0438 \u043d\u0430\u0439\u0434\u0435\u043d \u0436\u0438\u0432\u044b\u043c. \u0414\u0435\u043b\u043e \u0440\u0430\u0441\u043a\u0440\u044b\u0442\u043e.", 17, 100.f, 155.f, 600.f);
+            drawButton(285.f, 510.f, 230.f, 48.f, L"\u0412 \u0433\u043b\u0430\u0432\u043d\u043e\u0435 \u043c\u0435\u043d\u044e");
         }
 
         // --------------------------------------------------
@@ -819,16 +926,16 @@ int main()
 
             float y = 125.f;
 
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < 12; i++)
             {
                 if (foundClues[i])
                 {
                     drawText(
                         L"\u2022 " + clueNames[i],
-                        17, 100.f, y, 580.f
+                        15, 100.f, y, 580.f
                     );
 
-                    y += 36.f;
+                    y += 27.f;
                 }
             }
 
@@ -842,7 +949,7 @@ int main()
 
             drawText(
                 L"\u0412\u0441\u0435\u0433\u043e: " +
-                std::to_wstring(countClues()) + L"/9",
+                std::to_wstring(countClues()) + L"/12",
                 19, 100.f, 475.f
             );
 
