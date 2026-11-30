@@ -118,11 +118,7 @@ int main()
     // --------------------------------------------------
     GameState state = GameState::Menu;
 
-    // Состояние, в котором игрок остановился
-    GameState savedGameState = GameState::Intro;
-
-    // Есть ли сохранённый прогресс
-    bool hasSavedProgress = false;
+    
 
     bool fullscreen = false;
 
@@ -154,22 +150,7 @@ int main()
     // Реплики текущего допроса
     std::vector<std::wstring> currentDialogue;
     std::wstring interrogationTitle = L"Допрос Томаса Рида";
-    // СОХРАНЕНИЕ ПРОГРЕССА
-    std::array<bool, 12> savedFoundClues = {};
-    int savedSelectedClue = 0;
-    GameState savedJournalReturnState = GameState::LivingRoom;
-
-    int savedInterrogationStage = 0;
-    int savedDialogueLine = 0;
-    int savedSelectedSuspect = -1;
-    int savedSelectedMotive = -1;
-    int savedSelectedEvidence = -1;
-
-    bool savedGoodEnding = false;
-    int savedFinalDialogueLine = 0;
-
-    std::vector<std::wstring> savedCurrentDialogue;
-    std::wstring savedInterrogationTitle;
+   
     // Первый допрос Томаса
     const std::vector<std::wstring> thomasDialogue =
     {
@@ -495,37 +476,16 @@ int main()
                     window.setFramerateLimit(60);
                 }
 
+
                 if (key->code == sf::Keyboard::Key::Escape)
                 {
                     if (state != GameState::Menu)
                     {
-                        savedGameState = state;
-
-                        savedFoundClues = foundClues;
-                        savedSelectedClue = selectedClue;
-                        savedJournalReturnState = journalReturnState;
-
-                        savedInterrogationStage = interrogationStage;
-                        savedDialogueLine = dialogueLine;
-                        savedSelectedSuspect = selectedSuspect;
-                        savedSelectedMotive = selectedMotive;
-                        savedSelectedEvidence = selectedEvidence;
-
-                        savedGoodEnding = goodEnding;
-                        savedFinalDialogueLine = finalDialogueLine;
-
-                        savedCurrentDialogue = currentDialogue;
-                        savedInterrogationTitle = interrogationTitle;
-
-                        hasSavedProgress = true;
-
                         state = GameState::Menu;
-
-                        std::cout << "PROGRESS SAVED! State: "
-                            << static_cast<int>(savedGameState) << std::endl;
                     }
                 }
-            } 
+
+            }
 
             // МЫШЬ
             if (const auto* mouse =
@@ -538,67 +498,37 @@ int main()
                     window.mapPixelToCoords(mouse->position);
 
                 // ГЛАВНОЕ МЕНЮ
-                // На картинке menu.png кнопки уже нарисованы.
-                // Здесь только обработка нажатий по ним.
+// Кнопки уже нарисованы на menu.png.
+// Здесь только обработка нажатий.
 
                 if (state == GameState::Menu)
                 {
-                    // Кнопка «Продолжить»
-                    if (isInside(position, 310.f, 320.f, 175.f, 55.f))
-                    {
-                        std::cout << "MENU CLICK DETECTED!" << std::endl;
-                        std::cout << "CONTINUE CLICKED. Saved progress: "
-                            << hasSavedProgress << std::endl;
-                        if (hasSavedProgress)
-                        {
-                            std::cout << "SAVE EXISTS!" << std::endl;
-
-                            state = savedGameState;
-                            foundClues = savedFoundClues;
-                            selectedClue = savedSelectedClue;
-                            journalReturnState = savedJournalReturnState;
-
-                            interrogationStage = savedInterrogationStage;
-                            dialogueLine = savedDialogueLine;
-                            selectedSuspect = savedSelectedSuspect;
-                            selectedMotive = savedSelectedMotive;
-                            selectedEvidence = savedSelectedEvidence;
-
-                            goodEnding = savedGoodEnding;
-                            finalDialogueLine = savedFinalDialogueLine;
-
-                            currentDialogue = savedCurrentDialogue;
-                            interrogationTitle = savedInterrogationTitle;
-
-                            std::cout << "RESTORED STATE: "
-                                << static_cast<int>(state) << std::endl;
-                        }
-                        else
-                        {
-                            std::cout << "NO SAVE!" << std::endl;
-                            state = GameState::Intro;
-                        }
-                    }
-
                     // Кнопка «Новая игра»
-                    else if (isInside(position, 310.f, 395.f, 175.f, 55.f))
+                    if (isInside(position, 315.f, 326.f, 175.f, 50.f))
                     {
                         foundClues.fill(false);
                         selectedClue = 0;
+                        journalReturnState = GameState::LivingRoom;
 
                         interrogationStage = 0;
                         dialogueLine = 0;
+
                         selectedSuspect = -1;
                         selectedMotive = -1;
                         selectedEvidence = -1;
 
-                        hasSavedProgress = false;
-                        savedGameState = GameState::Intro;
+                        goodEnding = false;
+                        finalDialogueLine = 0;
+
+                        currentDialogue.clear();
+                        interrogationTitle = L"Допрос Томаса Рида";
+
+                        
                         state = GameState::Intro;
                     }
 
                     // Кнопка «Выход»
-                    else if (isInside(position, 310.f, 455.f, 175.f, 55.f))
+                    else if (isInside(position, 315.f, 395.f, 175.f, 50.f))
                     {
                         window.close();
                     }
@@ -845,8 +775,8 @@ int main()
                         finalDialogueLine = 0;
                         state = GameState::FinalScene;
                     }
-}
-// ФИНАЛЬНАЯ СЦЕНА
+                }
+                // ФИНАЛЬНАЯ СЦЕНА
                 else if (state == GameState::FinalScene)
                 {
                     if (finalDialogueLine < static_cast<int>(finalDialogue.size()) - 1)
@@ -876,7 +806,7 @@ int main()
                     {
                         state = GameState::Menu;
                     }
-                    }
+                }
                 // ОСМОТР УЛИКИ
                 else if (state == GameState::Inspect)
                 {
@@ -1258,7 +1188,7 @@ int main()
                 drawButton(435.f, 455.f, 250.f, 48.f,
                     L"Главное меню");
             }
-            }
+        }
         // --------------------------------------------------
         // ОСМОТР УЛИКИ
         // --------------------------------------------------
@@ -1348,4 +1278,3 @@ int main()
 
     return 0;
 }
-
