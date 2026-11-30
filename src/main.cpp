@@ -6,7 +6,7 @@
 #include <optional>
 #include <algorithm>
 #include <sstream>
-
+#include <vector>
 enum class GameState
 {
     Menu,
@@ -18,7 +18,10 @@ enum class GameState
     Bedroom,
     Inspect,
     Journal,
-    Interrogation
+    Interrogation,
+    FinalInvestigation,
+    Ending,
+    FinalScene
 };
 
 int main()
@@ -111,9 +114,15 @@ int main()
 
     // --------------------------------------------------
     // СОСТОЯНИЕ ИГРЫ
+    //
     // --------------------------------------------------
-
     GameState state = GameState::Menu;
+
+    // Состояние, в котором игрок остановился
+    GameState savedGameState = GameState::Intro;
+
+    // Есть ли сохранённый прогресс
+    bool hasSavedProgress = false;
 
     bool fullscreen = false;
 
@@ -121,7 +130,107 @@ int main()
 
     int selectedClue = 0;
     GameState journalReturnState = GameState::LivingRoom;
+    // --------------------------------------------------
+// СИСТЕМА ДОПРОСОВ
+// --------------------------------------------------
 
+// 0 — Томас
+// 1 — Элеонора
+// 2 — миссис Финч
+// 3 — повторный допрос Томаса
+// 4 — финальное расследование
+
+    int interrogationStage = 0;
+
+    // Номер текущей реплики
+    int dialogueLine = 0;
+
+    // Выборы игрока в финале
+    int selectedSuspect = -1;
+    int selectedMotive = -1;
+    int selectedEvidence = -1;
+    bool goodEnding = false;
+    int finalDialogueLine = 0;
+    // Реплики текущего допроса
+    std::vector<std::wstring> currentDialogue;
+    std::wstring interrogationTitle = L"Допрос Томаса Рида";
+    // СОХРАНЕНИЕ ПРОГРЕССА
+    std::array<bool, 12> savedFoundClues = {};
+    int savedSelectedClue = 0;
+    GameState savedJournalReturnState = GameState::LivingRoom;
+
+    int savedInterrogationStage = 0;
+    int savedDialogueLine = 0;
+    int savedSelectedSuspect = -1;
+    int savedSelectedMotive = -1;
+    int savedSelectedEvidence = -1;
+
+    bool savedGoodEnding = false;
+    int savedFinalDialogueLine = 0;
+
+    std::vector<std::wstring> savedCurrentDialogue;
+    std::wstring savedInterrogationTitle;
+    // Первый допрос Томаса
+    const std::vector<std::wstring> thomasDialogue =
+    {
+        L"Детектив: Мистер Рид, замечали ли вы что-нибудь необычное перед исчезновением Генри?",
+        L"Томас: Нет, сэр. В доме всё шло как обычно. Мистер Блэквуд часто просил приготовить ему особый чай.",
+        L"Детектив: А что вы знаете о зелёном порошке, найденном на кухне?",
+        L"Томас: Ничего. Я не знаю, откуда он взялся.",
+        L"Детектив: В записке Генри сказано, что нельзя доверять тому, кто прислуживает в доме. Что вы об этом думаете?",
+        L"Томас: Не понимаю, к чему вы ведёте... Я лишь выполняю свою работу."
+    };
+
+    // Допрос Элеоноры
+    const std::vector<std::wstring> eleanorDialogue =
+    {
+        L"Детектив: Когда вы в последний раз видели Генри?",
+        L"Элеонора: Вечером 13 октября. Он выглядел встревоженным и попросил меня не выходить из комнаты.",
+        L"Детектив: Он объяснил почему?",
+        L"Элеонора: Сказал, что кто-то в доме хочет причинить ему вред. Но имени не назвал.",
+        L"Детектив: Вы узнаёте людей на старой семейной фотографии?",
+        L"Элеонора: Кажется, да. Но фотография слишком старая, я не могу сказать наверняка.",
+        L"Детектив: Вы знали о документах, спрятанных за шкафом?",
+        L"Элеонора: Нет. И наследство здесь ни при чём. Я не причинила бы Генри вреда.",
+        L"Детектив: Вы упомянули что-нибудь подозрительное?",
+        L"Элеонора: Томас часто задерживался возле кабинета Генри. Однажды я слышала, как они спорили о каком-то Джеймсе."
+    };
+
+    // Допрос миссис Финч
+    const std::vector<std::wstring> finchDialogue =
+    {
+        L"Детектив: Миссис Финч, кто готовил чай для мистера Блэквуда?",
+        L"Миссис Финч: Обычно я, сэр. Но в тот вечер Томас сам распорядился приготовить особый чай.",
+        L"Детектив: Кто отнёс поднос Генри?",
+        L"Миссис Финч: Томас. Он сказал, что сам отнесёт его хозяину.",
+        L"Детектив: Вы видели баночку с зелёным порошком?",
+        L"Миссис Финч: Да. Она появилась на кухне примерно за неделю до исчезновения. Томас сказал, что это лекарство.",
+        L"Детектив: Вы слышали что-нибудь ночью?",
+        L"Миссис Финч: Около полуночи раздался громкий звук из спальни. А потом кто-то прошёл по коридору с тяжёлым предметом."
+    };
+
+    // Повторный допрос Томаса
+    const std::vector<std::wstring> thomasSecondDialogue =
+    {
+        L"Детектив: Миссис Финч утверждает, что именно вы принесли порошок и отнесли чай Генри.",
+        L"Томас: Я всего лишь выполнял распоряжения. Миссис Финч могла что-то перепутать.",
+        L"Детектив: В дневнике Генри упоминается ваше имя. Он боялся, что вы узнаете правду о Джеймсе Блэквуде.",
+        L"Томас: Значит, он всё-таки собирался рассказать...",
+        L"Детектив: Кто такой Джеймс для вас?",
+        L"Томас: Джеймс был моим отцом. Я сын младшего брата Генри. Я пришёл в этот дом не только ради работы. Я хотел узнать правду о своей семье.",
+        L"Детектив: Что произошло с Генри?",
+        L"Томас: Я не хотел его убивать. Он жив. Я спрятал его в тайной комнате за старой стеной в спальне. Он должен был рассказать мне правду."
+    };
+    // ФИНАЛЬНЫЙ ДИАЛОГ
+    const std::vector<std::wstring> finalDialogue =
+    {
+        L"Генри: Томас... Значит, всё это время ты был рядом со мной?",
+        L"Томас: Да. Я пришёл сюда, чтобы узнать правду о своём отце.",
+        L"Генри: Я должен был рассказать тебе о Джеймсе гораздо раньше.",
+        L"Томас: Я потерял столько лет, пытаясь понять, кем был мой отец.",
+        L"Генри: Прости меня. Я больше не стану скрывать правду.",
+        L"Детектив: Тайна семьи Блэквуд наконец раскрыта. Генри спасён, а Томас узнал правду о своём происхождении."
+    };
     // --------------------------------------------------
     // НАЗВАНИЯ УЛИК
     // --------------------------------------------------
@@ -388,50 +497,35 @@ int main()
 
                 if (key->code == sf::Keyboard::Key::Escape)
                 {
-                    if (state == GameState::Inspect)
+                    if (state != GameState::Menu)
                     {
-                        state = selectedClue < 3 ? GameState::LivingRoom :
-                            (selectedClue < 6 ? GameState::Kitchen :
-                            (selectedClue < 9 ? GameState::Bathroom : GameState::Bedroom));
-                    }
-                    else if (state == GameState::Journal)
-                    {
-                        state = journalReturnState;
-                    }
-                    else if (state == GameState::Bedroom)
-                    {
-                        state = GameState::Bathroom;
-                    }
-                    else if (state == GameState::Bathroom)
-                    {
-                        state = GameState::Kitchen;
-                    }
-                    else if (state == GameState::Interrogation)
-                    {
-                        state = GameState::Bedroom;
-                    }
-                    else if (state == GameState::Kitchen)
-                    {
-                        state = GameState::LivingRoom;
-                    }
-                    else if (state == GameState::LivingRoom)
-                    {
-                        state = GameState::Letter;
-                    }
-                    else if (state == GameState::Letter)
-                    {
-                        state = GameState::Intro;
-                    }
-                    else if (state == GameState::Intro)
-                    {
+                        savedGameState = state;
+
+                        savedFoundClues = foundClues;
+                        savedSelectedClue = selectedClue;
+                        savedJournalReturnState = journalReturnState;
+
+                        savedInterrogationStage = interrogationStage;
+                        savedDialogueLine = dialogueLine;
+                        savedSelectedSuspect = selectedSuspect;
+                        savedSelectedMotive = selectedMotive;
+                        savedSelectedEvidence = selectedEvidence;
+
+                        savedGoodEnding = goodEnding;
+                        savedFinalDialogueLine = finalDialogueLine;
+
+                        savedCurrentDialogue = currentDialogue;
+                        savedInterrogationTitle = interrogationTitle;
+
+                        hasSavedProgress = true;
+
                         state = GameState::Menu;
-                    }
-                    else
-                    {
-                        window.close();
+
+                        std::cout << "PROGRESS SAVED! State: "
+                            << static_cast<int>(savedGameState) << std::endl;
                     }
                 }
-            }
+            } 
 
             // МЫШЬ
             if (const auto* mouse =
@@ -449,14 +543,61 @@ int main()
 
                 if (state == GameState::Menu)
                 {
+                    // Кнопка «Продолжить»
                     if (isInside(position, 310.f, 320.f, 175.f, 55.f))
                     {
-                        state = GameState::Intro;
+                        std::cout << "MENU CLICK DETECTED!" << std::endl;
+                        std::cout << "CONTINUE CLICKED. Saved progress: "
+                            << hasSavedProgress << std::endl;
+                        if (hasSavedProgress)
+                        {
+                            std::cout << "SAVE EXISTS!" << std::endl;
+
+                            state = savedGameState;
+                            foundClues = savedFoundClues;
+                            selectedClue = savedSelectedClue;
+                            journalReturnState = savedJournalReturnState;
+
+                            interrogationStage = savedInterrogationStage;
+                            dialogueLine = savedDialogueLine;
+                            selectedSuspect = savedSelectedSuspect;
+                            selectedMotive = savedSelectedMotive;
+                            selectedEvidence = savedSelectedEvidence;
+
+                            goodEnding = savedGoodEnding;
+                            finalDialogueLine = savedFinalDialogueLine;
+
+                            currentDialogue = savedCurrentDialogue;
+                            interrogationTitle = savedInterrogationTitle;
+
+                            std::cout << "RESTORED STATE: "
+                                << static_cast<int>(state) << std::endl;
+                        }
+                        else
+                        {
+                            std::cout << "NO SAVE!" << std::endl;
+                            state = GameState::Intro;
+                        }
                     }
+
+                    // Кнопка «Новая игра»
                     else if (isInside(position, 310.f, 395.f, 175.f, 55.f))
                     {
+                        foundClues.fill(false);
+                        selectedClue = 0;
+
+                        interrogationStage = 0;
+                        dialogueLine = 0;
+                        selectedSuspect = -1;
+                        selectedMotive = -1;
+                        selectedEvidence = -1;
+
+                        hasSavedProgress = false;
+                        savedGameState = GameState::Intro;
                         state = GameState::Intro;
                     }
+
+                    // Кнопка «Выход»
                     else if (isInside(position, 310.f, 455.f, 175.f, 55.f))
                     {
                         window.close();
@@ -602,6 +743,10 @@ int main()
                     else if (countClues() == 12 && isInside(position, 290.f, 540.f, 220.f, 48.f))
                     {
                         state = GameState::Interrogation;
+
+                        interrogationStage = 0;
+                        dialogueLine = 0;
+                        currentDialogue = thomasDialogue;
                     }
                 }
 
@@ -609,9 +754,129 @@ int main()
                 else if (state == GameState::Interrogation)
                 {
                     if (isInside(position, 285.f, 510.f, 230.f, 48.f))
-                        state = GameState::Menu;
+                    {
+                        if (dialogueLine < static_cast<int>(currentDialogue.size()) - 1)
+                        {
+                            dialogueLine++;
+                        }
+                        else
+                        {
+                            interrogationStage++;
+                            dialogueLine = 0;
+
+                            if (interrogationStage == 1)
+                            {
+                                currentDialogue = eleanorDialogue;
+                                interrogationTitle = L"Допрос Элеоноры Блэквуд";
+                            }
+                            else if (interrogationStage == 2)
+                            {
+                                currentDialogue = finchDialogue;
+                                interrogationTitle = L"Допрос миссис Финч";
+                            }
+                            else if (interrogationStage == 3)
+                            {
+                                currentDialogue = thomasSecondDialogue;
+                                interrogationTitle = L"Повторный допрос Томаса";
+                            }
+                            else if (interrogationStage == 4)
+                            {
+                                state = GameState::FinalInvestigation;
+                                selectedSuspect = -1;
+                                selectedMotive = -1;
+                                selectedEvidence = -1;
+                            }
+                        }
+                    }
                 }
 
+                // ФИНАЛЬНОЕ РАССЛЕДОВАНИЕ
+                else if (state == GameState::FinalInvestigation)
+                {
+                    // Подозреваемый
+                    if (isInside(position, 70.f, 205.f, 205.f, 42.f))
+                        selectedSuspect = 0;
+                    else if (isInside(position, 297.f, 205.f, 205.f, 42.f))
+                        selectedSuspect = 1;
+                    else if (isInside(position, 525.f, 205.f, 205.f, 42.f))
+                        selectedSuspect = 2;
+
+                    // Мотив
+                    else if (isInside(position, 70.f, 295.f, 205.f, 42.f))
+                        selectedMotive = 0;
+                    else if (isInside(position, 297.f, 295.f, 205.f, 42.f))
+                        selectedMotive = 1;
+                    else if (isInside(position, 525.f, 295.f, 205.f, 42.f))
+                        selectedMotive = 2;
+
+                    // Главная улика
+                    else if (isInside(position, 70.f, 385.f, 205.f, 42.f))
+                        selectedEvidence = 0;
+                    else if (isInside(position, 297.f, 385.f, 205.f, 42.f))
+                        selectedEvidence = 1;
+                    else if (isInside(position, 525.f, 385.f, 205.f, 42.f))
+                        selectedEvidence = 2;
+
+                    // Завершить расследование
+                    else if (isInside(position, 305.f, 495.f, 190.f, 45.f))
+                    {
+                        if (selectedSuspect != -1 &&
+                            selectedMotive != -1 &&
+                            selectedEvidence != -1)
+                        {
+                            goodEnding = (selectedSuspect == 0 &&
+                                selectedMotive == 0 &&
+                                selectedEvidence == 0);
+                            state = GameState::Ending;
+                        }
+                    }
+                }
+                // ВОЗВРАТ К РАССЛЕДОВАНИЮ
+                else if (state == GameState::Ending)
+                {
+                    if (!goodEnding &&
+                        isInside(position, 285.f, 445.f, 230.f, 48.f))
+                    {
+                        state = GameState::FinalInvestigation;
+                    }
+                    if (goodEnding &&
+                        isInside(position, 285.f, 445.f, 230.f, 48.f))
+                    {
+                        finalDialogueLine = 0;
+                        state = GameState::FinalScene;
+                    }
+}
+// ФИНАЛЬНАЯ СЦЕНА
+                else if (state == GameState::FinalScene)
+                {
+                    if (finalDialogueLine < static_cast<int>(finalDialogue.size()) - 1)
+                    {
+                        if (isInside(position, 285.f, 455.f, 230.f, 48.f))
+                        {
+                            finalDialogueLine++;
+                        }
+                    }
+                    else if (isInside(position, 115.f, 455.f, 250.f, 48.f))
+                    {
+                        foundClues.fill(false);
+                        selectedClue = 0;
+                        interrogationStage = 0;
+                        dialogueLine = 0;
+                        selectedSuspect = -1;
+                        selectedMotive = -1;
+                        selectedEvidence = -1;
+                        goodEnding = false;
+                        finalDialogueLine = 0;
+                        currentDialogue = thomasDialogue;
+                        interrogationTitle = L"Допрос Томаса Рида";
+
+                        state = GameState::Intro;;
+                    }
+                    else if (isInside(position, 435.f, 455.f, 250.f, 48.f))
+                    {
+                        state = GameState::Menu;
+                    }
+                    }
                 // ОСМОТР УЛИКИ
                 else if (state == GameState::Inspect)
                 {
@@ -634,7 +899,7 @@ int main()
                     {
                         journalReturnState = selectedClue < 3 ? GameState::LivingRoom :
                             (selectedClue < 6 ? GameState::Kitchen :
-                            (selectedClue < 9 ? GameState::Bathroom : GameState::Bedroom));
+                                (selectedClue < 9 ? GameState::Bathroom : GameState::Bedroom));
                         state = GameState::Journal;
                     }
                 }
@@ -868,11 +1133,132 @@ int main()
         else if (state == GameState::Interrogation)
         {
             drawPanel(55.f, 45.f, 690.f, 510.f);
-            drawCenteredText(L"\u0414\u043e\u043f\u0440\u043e\u0441 \u0422\u043e\u043c\u0430\u0441\u0430 \u0420\u0438\u0434\u0430", 27, 400.f, 90.f);
-            drawText(L"\u0412\u044b \u043f\u0440\u0435\u0434\u044a\u044f\u0432\u043b\u044f\u0435\u0442\u0435 \u0422\u043e\u043c\u0430\u0441\u0443 \u0434\u043d\u0435\u0432\u043d\u0438\u043a, \u043f\u043e\u0440\u0442\u0440\u0435\u0442 \u0438 \u043f\u0438\u0441\u044c\u043c\u043e \u0438\u0437 \u0442\u0430\u0439\u043d\u0438\u043a\u0430. \u041f\u043e\u043d\u044f\u0432, \u0447\u0442\u043e \u043e\u0442\u043f\u0438\u0440\u0430\u0442\u044c\u0441\u044f \u0431\u0435\u0441\u0441\u043c\u044b\u0441\u043b\u0435\u043d\u043d\u043e, \u043e\u043d \u043f\u0440\u0438\u0437\u043d\u0430\u0451\u0442\u0441\u044f: \u0435\u0433\u043e \u043d\u0430\u0441\u0442\u043e\u044f\u0449\u0435\u0435 \u0438\u043c\u044f \u2014 \u0422\u043e\u043c\u0430\u0441 \u0411\u043b\u044d\u043a\u0432\u0443\u0434, \u0441\u044b\u043d \u0414\u0436\u0435\u0439\u043c\u0441\u0430. \u041e\u043d \u043f\u043e\u0441\u0442\u0443\u043f\u0438\u043b \u0432 \u043e\u0441\u043e\u0431\u043d\u044f\u043a \u043f\u043e\u0434 \u0447\u0443\u0436\u043e\u0439 \u0444\u0430\u043c\u0438\u043b\u0438\u0435\u0439, \u0447\u0442\u043e\u0431\u044b \u0443\u0437\u043d\u0430\u0442\u044c, \u043f\u043e\u0447\u0435\u043c\u0443 \u0435\u0433\u043e \u043e\u0442\u0435\u0446 \u043f\u043e\u0433\u0438\u0431 \u0438 \u043f\u043e\u0447\u0435\u043c\u0443 \u0413\u0435\u043d\u0440\u0438 \u0441\u043a\u0440\u044b\u0432\u0430\u043b \u043f\u0440\u0430\u0432\u0434\u0443. \u041e\u043d \u043f\u0440\u0438\u0437\u043d\u0430\u0451\u0442\u0441\u044f, \u0447\u0442\u043e \u043f\u043e\u0434\u043c\u0435\u0448\u0430\u043b \u0432\u0435\u0449\u0435\u0441\u0442\u0432\u043e \u0432 \u0447\u0430\u0439 \u0438 \u0437\u0430\u043f\u0435\u0440 \u0413\u0435\u043d\u0440\u0438 \u0432 \u0442\u0430\u0439\u043d\u043e\u0439 \u043a\u043e\u043c\u043d\u0430\u0442\u0435, \u043d\u043e \u0443\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442, \u0447\u0442\u043e \u043d\u0435 \u0445\u043e\u0442\u0435\u043b \u0435\u0433\u043e \u0443\u0431\u0438\u0432\u0430\u0442\u044c. \u0413\u0435\u043d\u0440\u0438 \u043d\u0430\u0439\u0434\u0435\u043d \u0436\u0438\u0432\u044b\u043c. \u0414\u0435\u043b\u043e \u0440\u0430\u0441\u043a\u0440\u044b\u0442\u043e.", 17, 100.f, 155.f, 600.f);
-            drawButton(285.f, 510.f, 230.f, 48.f, L"\u0412 \u0433\u043b\u0430\u0432\u043d\u043e\u0435 \u043c\u0435\u043d\u044e");
+
+            drawCenteredText(
+                interrogationTitle,
+                27, 400.f, 90.f
+            );
+
+            drawText(
+                currentDialogue[dialogueLine],
+                19, 100.f, 180.f, 600.f
+            );
+
+            drawButton(
+                285.f, 510.f, 230.f, 48.f,
+                L"Далее"
+            );
+        }
+        // --------------------------------------------------
+// ФИНАЛЬНОЕ РАССЛЕДОВАНИЕ
+// --------------------------------------------------
+
+        else if (state == GameState::FinalInvestigation)
+        {
+            drawPanel(55.f, 25.f, 690.f, 550.f);
+
+            drawCenteredText(
+                L"Последнее расследование",
+                26, 400.f, 55.f
+            );
+
+            drawText(
+                L"Кто виновен, каков его мотив и какая улика это доказывает?",
+                16, 85.f, 105.f, 630.f
+            );
+
+            drawText(L"Подозреваемый:", 17, 85.f, 175.f);
+            drawButton(70.f, 205.f, 205.f, 42.f,
+                selectedSuspect == 0 ? L"✓ Томас Рид" : L"Томас Рид");
+            drawButton(297.f, 205.f, 205.f, 42.f,
+                selectedSuspect == 1 ? L"✓ Элеонора" : L"Элеонора");
+            drawButton(525.f, 205.f, 205.f, 42.f,
+                selectedSuspect == 2 ? L"✓ Миссис Финч" : L"Миссис Финч");
+
+            drawText(L"Мотив:", 17, 85.f, 265.f);
+            drawButton(70.f, 295.f, 205.f, 42.f,
+                selectedMotive == 0 ? L"✓ Правда об отце" : L"Правда об отце");
+            drawButton(297.f, 295.f, 205.f, 42.f,
+                selectedMotive == 1 ? L"✓ Наследство" : L"Наследство");
+            drawButton(525.f, 295.f, 205.f, 42.f,
+                selectedMotive == 2 ? L"✓ Месть" : L"Месть");
+
+            drawText(L"Главная улика:", 17, 85.f, 355.f);
+            drawButton(70.f, 385.f, 205.f, 42.f,
+                selectedEvidence == 0 ? L"✓ Тайные документы" : L"Тайные документы");
+            drawButton(297.f, 385.f, 205.f, 42.f,
+                selectedEvidence == 1 ? L"✓ Дневник Генри" : L"Дневник Генри");
+            drawButton(525.f, 385.f, 205.f, 42.f,
+                selectedEvidence == 2 ? L"✓ Записка на кухне" : L"Записка на кухне");
+
+            drawButton(305.f, 495.f, 190.f, 45.f,
+                L"Завершить расследование");
         }
 
+        // КОНЦОВКА
+        else if (state == GameState::Ending)
+        {
+            drawPanel(55.f, 35.f, 690.f, 530.f);
+
+            if (goodEnding)
+            {
+                drawCenteredText(L"Тайна раскрыта!", 30, 400.f, 105.f);
+                drawButton(285.f, 445.f, 230.f, 48.f,
+                    L"Посмотреть финал");
+                drawText(L"Вы правильно определили виновника — Томаса Рида.",
+                    19, 105.f, 205.f, 590.f);
+                drawText(L"Он хотел узнать правду о своём отце Джеймсе.",
+                    19, 105.f, 260.f, 590.f);
+                drawText(L"Тайные документы подтвердили его родство с Джеймсом.",
+                    18, 105.f, 315.f, 590.f);
+                drawText(L"Генри найден живым, а семейная тайна раскрыта.",
+                    18, 105.f, 370.f, 590.f);
+            }
+            else
+            {
+                drawCenteredText(L"Расследование не завершено", 27, 400.f, 105.f);
+                drawText(L"Ваш вывод оказался неверным.",
+                    19, 105.f, 220.f, 590.f);
+                drawText(L"Вспомните признание Томаса и документы, найденные в тайнике.",
+                    18, 105.f, 275.f, 590.f);
+                drawText(L"Истинный мотив Томаса — узнать правду о своём отце.",
+                    18, 105.f, 330.f, 590.f);
+                drawButton(285.f, 445.f, 230.f, 48.f,
+                    L"Вернуться к расследованию");
+            }
+        }
+        // --------------------------------------------------
+// ФИНАЛЬНАЯ СЦЕНА
+// --------------------------------------------------
+
+        else if (state == GameState::FinalScene)
+        {
+            drawPanel(55.f, 65.f, 690.f, 470.f);
+
+            drawCenteredText(
+                L"Тайна последнего письма",
+                30, 400.f, 115.f
+            );
+
+            drawText(
+                finalDialogue[finalDialogueLine],
+                19, 100.f, 220.f, 600.f
+            );
+
+            if (finalDialogueLine < static_cast<int>(finalDialogue.size()) - 1)
+            {
+                drawButton(285.f, 455.f, 230.f, 48.f,
+                    L"Далее");
+            }
+            else
+            {
+                drawButton(115.f, 455.f, 250.f, 48.f,
+                    L"Начать заново");
+
+                drawButton(435.f, 455.f, 250.f, 48.f,
+                    L"Главное меню");
+            }
+            }
         // --------------------------------------------------
         // ОСМОТР УЛИКИ
         // --------------------------------------------------
@@ -962,3 +1348,4 @@ int main()
 
     return 0;
 }
+
