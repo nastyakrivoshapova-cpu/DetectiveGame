@@ -6,10 +6,10 @@
 #include <algorithm>
 #include <sstream>
 
-// Этап 2: гостиная и 2 активные улики; осмотр и журнал.
+// Этап 3: гостиная и 3 активные улики; осмотр и журнал.
 int main()
 {
-    constexpr int ACTIVE_CLUES = 2;
+    constexpr int ACTIVE_CLUES = 3;
     sf::RenderWindow window(
         sf::VideoMode({ 800u, 600u }),
         "The Mystery of the Last Letter - Living Room"
@@ -24,7 +24,7 @@ int main()
     }
 
     sf::Texture livingRoomTexture;
-    std::array<sf::Texture, 2> clueTextures;
+    std::array<sf::Texture, 3> clueTextures;
 
     if (!livingRoomTexture.loadFromFile("assets/living_room.png"))
     {
@@ -32,9 +32,10 @@ int main()
         return 1;
     }
 
-    const std::array<std::string, 2> clueFiles = {
+    const std::array<std::string, 3> clueFiles = {
         "assets/broken_cup.png",
-        "assets/old_photo.png"
+        "assets/old_photo.png",
+        "assets/hidden_letter.png"
     };
 
     for (int i = 0; i < ACTIVE_CLUES; ++i)
@@ -46,20 +47,22 @@ int main()
         }
     }
 
-    const std::array<std::wstring, 2> clueNames = {
+    const std::array<std::wstring, 3> clueNames = {
         L"Разбитая чашка",
-        L"Старая фотография"
+        L"Старая фотография",
+        L"Спрятанное письмо"
     };
 
-    const std::array<std::wstring, 2> clueDescriptions = {
+    const std::array<std::wstring, 3> clueDescriptions = {
         L"На осколках чашки заметны следы тёмно-зелёного вещества. Возможно, в чашку что-то подмешали.",
-        L"На фотографии видна семья Блэквудов. Но в глубине снимка есть незнакомый человек."
+        L"На фотографии видна семья Блэквудов. Но в глубине снимка есть незнакомый человек.",
+        L"Под диваном найдено письмо. В нём написано: «Если со мной что-нибудь случится, ищите правду в тайнике»."
     };
 
     enum class Screen { LivingRoom, Inspect, Journal };
     Screen screen = Screen::LivingRoom;
 
-    std::array<bool, 2> foundClues = {};
+    std::array<bool, 3> foundClues = {};
     int selectedClue = 0;
 
     const sf::Color goldColor(190, 145, 85);
@@ -216,6 +219,11 @@ int main()
                     else if (isInside(position, 575.f, 55.f, 155.f, 190.f))
                     {
                         selectedClue = 1;
+                        screen = Screen::Inspect;
+                    }
+                    else if (isInside(position, 300.f, 490.f, 280.f, 50.f))
+                    {
+                        selectedClue = 2;
                         screen = Screen::Inspect;
                     }
                 }
