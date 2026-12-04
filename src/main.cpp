@@ -6,10 +6,10 @@
 #include <algorithm>
 #include <sstream>
 
-// Этап 2: гостиная + 1 улица; осмотр и журнал.
+// Этап 2: гостиная и 2 активные улики; осмотр и журнал.
 int main()
 {
-    constexpr int ACTIVE_CLUES = 1;
+    constexpr int ACTIVE_CLUES = 2;
     sf::RenderWindow window(
         sf::VideoMode({ 800u, 600u }),
         "The Mystery of the Last Letter - Living Room"
@@ -24,7 +24,7 @@ int main()
     }
 
     sf::Texture livingRoomTexture;
-    std::array<sf::Texture, 1> clueTextures;
+    std::array<sf::Texture, 2> clueTextures;
 
     if (!livingRoomTexture.loadFromFile("assets/living_room.png"))
     {
@@ -32,8 +32,9 @@ int main()
         return 1;
     }
 
-    const std::array<std::string, 1> clueFiles = {
-        "assets/broken_cup.png"
+    const std::array<std::string, 2> clueFiles = {
+        "assets/broken_cup.png",
+        "assets/old_photo.png"
     };
 
     for (int i = 0; i < ACTIVE_CLUES; ++i)
@@ -45,18 +46,20 @@ int main()
         }
     }
 
-    const std::array<std::wstring, 1> clueNames = {
-        L"Разбитая чашка"
+    const std::array<std::wstring, 2> clueNames = {
+        L"Разбитая чашка",
+        L"Старая фотография"
     };
 
-    const std::array<std::wstring, 1> clueDescriptions = {
-        L"На осколках чашки заметны следы тёмно-зелёного вещества. Возможно, в чашку что-то подмешали."
+    const std::array<std::wstring, 2> clueDescriptions = {
+        L"На осколках чашки заметны следы тёмно-зелёного вещества. Возможно, в чашку что-то подмешали.",
+        L"На фотографии видна семья Блэквудов. Но в глубине снимка есть незнакомый человек."
     };
 
     enum class Screen { LivingRoom, Inspect, Journal };
     Screen screen = Screen::LivingRoom;
 
-    std::array<bool, 1> foundClues = {};
+    std::array<bool, 2> foundClues = {};
     int selectedClue = 0;
 
     const sf::Color goldColor(190, 145, 85);
@@ -208,6 +211,11 @@ int main()
                     else if (isInside(position, 65.f, 385.f, 165.f, 155.f))
                     {
                         selectedClue = 0;
+                        screen = Screen::Inspect;
+                    }
+                    else if (isInside(position, 575.f, 55.f, 155.f, 190.f))
+                    {
+                        selectedClue = 1;
                         screen = Screen::Inspect;
                     }
                 }
