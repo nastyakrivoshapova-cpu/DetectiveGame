@@ -23,7 +23,7 @@ int main()
         "assets/kitchen_note.png"
     };
 
-    for (std::size_t i = 0; i < 2; ++i)
+    for (std::size_t i = 0; i < 3; ++i)
     {
         if (!clueTextures[i].loadFromFile(clueFiles[i]))
         {
@@ -98,17 +98,17 @@ int main()
                         selectedClue = -1;
                     else
                     {
-                        if (2 >= 1 && sf::FloatRect({ 55.f, 120.f }, { 175.f, 190.f }).contains(p))
+                        if (3 >= 1 && sf::FloatRect({ 55.f, 120.f }, { 175.f, 190.f }).contains(p))
                         {
                             found[0] = true;
                             selectedClue = 0;
                         }
-                        if (2 >= 2 && sf::FloatRect({ 300.f, 330.f }, { 200.f, 200.f }).contains(p))
+                        if (3 >= 2 && sf::FloatRect({ 300.f, 330.f }, { 200.f, 200.f }).contains(p))
                         {
                             found[1] = true;
                             selectedClue = 1;
                         }
-                        if (2 >= 3 && sf::FloatRect({ 575.f, 120.f }, { 175.f, 190.f }).contains(p))
+                        if (3 >= 3 && sf::FloatRect({ 575.f, 120.f }, { 175.f, 190.f }).contains(p))
                         {
                             found[2] = true;
                             selectedClue = 2;
@@ -137,7 +137,7 @@ int main()
         drawButton(20.f, 15.f, 180.f, 48.f, L"В гостиную");
         drawButton(300.f, 540.f, 200.f, 48.f, L"В ванную");
 
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < 3; ++i)
         {
             if (i == 0) drawClue(0, 55.f, 120.f, 175.f, 190.f);
             if (i == 1) drawClue(1, 300.f, 330.f, 200.f, 200.f);
@@ -145,10 +145,10 @@ int main()
         }
 
         int foundCount = 0;
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < 3; ++i)
             if (found[i]) ++foundCount;
         drawText(L"Найдено на кухне: " + std::to_wstring(foundCount) +
-            L"/" + std::to_wstring(2), 17, 20.f, 555.f);
+            L"/" + std::to_wstring(3), 17, 20.f, 555.f);
 
         if (selectedClue >= 0)
         {
